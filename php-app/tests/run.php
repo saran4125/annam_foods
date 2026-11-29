@@ -599,6 +599,21 @@ try {
         check($sample===$before,'Rendering changed frozen invoice');
         $sample['lines']=array_fill(0,60,['description'=>'Long invoice product with descriptive name','quantity'=>1,'unit_price'=>'100.00','taxable'=>'100.00','tax'=>'0.00','discount'=>'0.00','sac'=>'996331']);$sample['total']=$sample['taxable']='6000.00';$sample['amount_words']='Six Thousand Rupees Only';$payment['amount_due']='6000.00';$pdf=Annam\InvoicePdf::invoice($sample,$payment);check(preg_match_all('~/Type\s*/Page\b~',$pdf)>1,'Long invoice failed to paginate');
     });
+    test('manual booking status controls stay hidden and online payments never show manual collection',function()use($orders,$paidOrder){
+        $base=$orders->get((int)$paidOrder['id']);$base['status']='placed';$base['payment_status']='pending';$base['payment_mode']='manual';$base['address']=[];$base['items']=[];
+        $intent=null;$invoice=null;$events=[];$charge=null;$customer=['name'=>'Sample','phone'=>'919999999999'];
+        foreach([['manual','manual',false,true],['web','manual',true,true],['web','online',true,false]] as [$channel,$mode,$statusControls,$manualPayment]){
+            $order=$base;$order['channel']=$channel;$order['payment_mode']=$mode;
+            ob_start();require ANNAM_ROOT.'/views/order-detail.php';$html=ob_get_clean();
+            check(str_contains($html,'o-status-form')===$statusControls,'Wrong status controls for booking source');
+            check(str_contains($html,'Full payment received')===$manualPayment,'Wrong manual receipt controls for payment mode');
+            if($mode==='online'){
+                ob_start();require ANNAM_ROOT.'/views/billing-order.php';$html=ob_get_clean();
+                check(!str_contains($html,'name="confirmed"')&&!str_contains($html,'generate_cod_invoice'),'Online booking exposed COD collection');
+                check(str_contains($html,'invoice is issued automatically'),'Online invoice explanation missing');
+            }
+        }
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

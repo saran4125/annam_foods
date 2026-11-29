@@ -1,3 +1,17 @@
+# Order controls by booking and payment type — 29 November 2026
+
+Manual billing orders no longer display the staff status confirmation/cancellation
+form; website orders retain it. Razorpay orders never expose manual payment
+receipt controls, including before an intent exists. Provider-verified payment
+continues to issue invoices automatically; existing invoice download/print actions
+remain available. Python order details now include a direct PDF download link.
+Cash/COD receipt controls still record actual collection separately.
+
+Validation covers manual versus website controls, online orders without a payment
+intent, and issued invoice actions. No financial or fulfilment records are rewritten.
+
+---
+
 # Remove invoice signature footer — 29 November 2026
 
 Removed the computer-generated/no-signature sentence and its footer rules from
