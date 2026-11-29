@@ -74,18 +74,22 @@ def dashboard(request):
 def channel_orders(request, channel):
     if channel not in CHANNELS:
         raise Http404
+    from .order_listing import invoice_orders, SORTS
+    sort=request.GET.get('sort','recent')
+    if sort not in dict(SORTS):sort='recent'
     query = request.GET.get("q", "").strip()[:80]
     status = request.GET.get("status", "")
     orders = Order.objects.filter(channel=channel).select_related("customer", "online_payment").prefetch_related(
         Prefetch("invoices", queryset=Invoice.objects.exclude(kind="credit_note"), to_attr="billing_invoices"))
+    orders=invoice_orders(orders,sort)
     if query:
-        orders = orders.filter(Q(order_no__icontains=query) | Q(customer__name__icontains=query) | Q(customer__phone__icontains=query) | Q(address__recipient_name__icontains=query))
+        orders = orders.filter(Q(order_no__icontains=query) | Q(staff_invoice_number__icontains=query) | Q(customer__name__icontains=query) | Q(customer__phone__icontains=query) | Q(address__recipient_name__icontains=query))
     if status == "unpaid":
         orders = orders.exclude(payment_status="paid")
     elif status == "paid":
         orders = orders.filter(payment_status="paid")
-    return render(request, "billing/orders.html", {"page": Paginator(orders.order_by("-placed_at"), 25).get_page(request.GET.get("page")),
-        "channel": channel, "label": CHANNELS[channel], "query": query, "status": status})
+    return render(request, "billing/orders.html", {"page": Paginator(orders, 25).get_page(request.GET.get("page")),
+        "sort":sort,"sorts":SORTS,"channel": channel, "label": CHANNELS[channel], "query": query, "status": status})
 
 
 @staff_required

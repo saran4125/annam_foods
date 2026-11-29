@@ -527,20 +527,23 @@ def resource_toggle(request, key, pk, *, category=None):
 
 @owner_required
 def orders(request):
-    qs = Order.objects.select_related("customer", "slot", "online_payment").order_by("-placed_at")
+    from apps.billing.order_listing import invoice_orders, SORTS
+    sort = request.GET.get('sort','recent')
+    if sort not in dict(SORTS): sort='recent'
+    qs = invoice_orders(Order.objects.select_related("customer", "slot", "online_payment"), sort)
     status = request.GET.get("status", "")
     if status in OrderStatus.values:
         qs = qs.filter(status=status)
     query = request.GET.get("q", "").strip()[:40]
     if query:
-        qs = qs.filter(Q(order_no__icontains=query) | Q(customer__phone__icontains=query)
+        qs = qs.filter(Q(order_no__icontains=query) | Q(staff_invoice_number__icontains=query) | Q(customer__phone__icontains=query)
                        | Q(customer__name__icontains=query) | Q(address__recipient_name__icontains=query))
     from .order_groups import grouped_orders, label_orders
-    qs, groups = grouped_orders(qs, selected=request.GET.get("meal_group", "all"), query=query, status=status)
+    qs, groups = grouped_orders(qs, selected=request.GET.get("meal_group", "all"), query=query, status=status, sort=sort)
     page = Paginator(qs, 30).get_page(request.GET.get("page"))
     label_orders(page.object_list)
     return render(request, "owner/orders.html", {
-        "page": page, "statuses": OrderStatus.choices, "status": status, "query": query, **groups,
+        "page": page, "sort":sort, "sorts":SORTS, "statuses": OrderStatus.choices, "status": status, "query": query, **groups,
     })
 
 

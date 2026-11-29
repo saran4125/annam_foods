@@ -160,7 +160,12 @@ SHOP_SORTS = {
 
 def shop_items():
     """Every courier item currently on sale, whatever its category."""
-    return MenuItem.objects.filter(active=True, in_stock=True, fulfilment="courier").exclude(inventorybucket__tracked=True,inventorybucket__remaining=0).select_related("category")
+    from django.db.models import Exists, OuterRef, Case, When, Value, BooleanField
+    from .models import InventoryBucket
+    empty = InventoryBucket.objects.filter(item_id=OuterRef('pk'), slot__isnull=True, tracked=True, remaining=0)
+    return MenuItem.objects.filter(active=True, fulfilment="courier").annotate(
+        stock_sold_out=Case(When(in_stock=False, then=Value(True)), default=Exists(empty), output_field=BooleanField())
+    ).select_related("category")
 
 
 def shop_categories():

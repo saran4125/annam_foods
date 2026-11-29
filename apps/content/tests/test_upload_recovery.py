@@ -40,3 +40,19 @@ def test_lost_staff_replacement_uses_only_that_items_verified_catalog_original(c
     with tenant_context(t):MenuItem.objects.create(name='Renamed breakfast',price=100,retailer_id='SI1',image='menu/lost-owner-idly.jpg')
     r=client.get('/media/menu/lost-owner-idly.jpg',HTTP_HOST='catalog-recover.localhost');assert r.status_code==200
     Image.open(BytesIO(b''.join(r.streaming_content))).verify()
+
+
+@pytest.mark.django_db
+def test_existing_staff_photos_are_preserved_before_a_later_disk_loss(client,settings,tmp_path):
+    from apps.catalog.models import MenuItem
+    from apps.content.storage import preserve_catalog_photos
+    settings.MEDIA_ROOT=tmp_path;settings.SERVE_MEDIA=True
+    tenant=Tenant.objects.create(slug='preserve-old',name='Preserve')
+    TenantDomain.objects.create(tenant=tenant,hostname='preserve-old.localhost')
+    data=BytesIO();Image.new('RGB',(10,10),'green').save(data,format='PNG');raw=data.getvalue()
+    path=tmp_path/'menu'/'old-upload.png';path.parent.mkdir();path.write_bytes(raw)
+    with tenant_context(tenant):MenuItem.objects.create(name='Vadacurry',price=80,image='menu/old-upload.png')
+    assert preserve_catalog_photos(tenant)=={'backed_up':1,'missing':[]}
+    path.unlink()
+    r=client.get('/media/menu/old-upload.png',HTTP_HOST='preserve-old.localhost')
+    assert r.status_code==200 and b''.join(r.streaming_content)==raw

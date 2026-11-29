@@ -19,7 +19,8 @@
     {% if p.description %}<p>{{ p.description }}</p>{% endif %}
     <div class="dish-buy" data-buy>
       <span class="price">₹{{ p.price|money }}</span>
-      {% if ordering_enabled and tenant.can_take_orders %}
+      {% if p.stock_sold_out %}<span class="pill pill-shut" data-stock-status>Out of stock</span>
+      {% elif ordering_enabled and tenant.can_take_orders %}
         {% with qty=cart_quantities|dictkey:p.id %}
         <form method="post" action="{% url 'storefront:cart_add' %}" data-cart-form data-name="{{ p.name }}">
           {% csrf_token %}

@@ -30,7 +30,8 @@
 
     <div class="product-buy" data-item="{{ item.id }}">
       <div data-buy>
-      {% if ordering_enabled and tenant.can_take_orders %}
+      {% if item.stock_sold_out %}<span class="pill pill-shut" data-stock-status>Out of stock</span>
+      {% elif ordering_enabled and tenant.can_take_orders %}
         <form method="post" action="{% url 'storefront:cart_add' %}" data-cart-form data-name="{{ item.name }}">
           {% csrf_token %}
           <input type="hidden" name="kind" value="shop">

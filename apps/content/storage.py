@@ -73,3 +73,36 @@ class RecoverableImageStorage(FileSystemStorage):
             self.delete(saved)
             raise
         return saved
+
+
+def preserve_catalog_photos(tenant):
+    """Back up referenced public files that predate recoverable uploads."""
+    from apps.tenancy.context import tenant_context
+    from apps.catalog.models import MenuItem, MenuCategory
+    from .models import Banner, PublicImageBackup
+    from .public_media import recover_catalog_image
+    from PIL import Image
+    from io import BytesIO
+    missing=[]
+    saved=0
+    with tenant_context(tenant):
+        for model in (MenuItem, MenuCategory, Banner):
+            for row in model.objects.exclude(image='').iterator():
+                name=row.image.name
+                if name.startswith(('http:', 'https:')):continue
+                backup=PublicImageBackup.objects.filter(name=name).first()
+                if backup:
+                    write_missing(name,bytes(backup.data))
+                    continue
+                if not media_storage().exists(name) and model is MenuItem:
+                    recover_catalog_image(name)
+                if not media_storage().exists(name):
+                    missing.append({'id':row.pk,'model':model._meta.label,'name':str(row),'image':name})
+                    continue
+                with media_storage().open(name,'rb') as image:data=image.read(10*1024*1024+1)
+                if len(data)>10*1024*1024:continue
+                try:Image.open(BytesIO(data)).verify()
+                except Exception:continue
+                _,created=PublicImageBackup.objects.get_or_create(name=name,defaults={'data':data})
+                saved+=int(created)
+    return {'backed_up':saved,'missing':missing}

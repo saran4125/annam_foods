@@ -11,19 +11,22 @@ from django.conf import settings
 from .presentation import receipt_details
 
 
-def _document(title, paragraphs, rows):
+def _document(title, paragraphs, rows, *, emphasized=(), item_rows=0):
     font = 'AnnamReceipt'
     if font not in pdfmetrics.getRegisteredFontNames():
         pdfmetrics.registerFont(TTFont(font, str(Path(settings.BASE_DIR) / 'resources/fonts/DejaVuSans.ttf')))
+    if 'AnnamReceiptBold' not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont('AnnamReceiptBold', str(Path(settings.BASE_DIR) / 'resources/fonts/DejaVuSans-Bold.ttf')))
     stream = BytesIO()
     style = ParagraphStyle('receipt', fontName=font, fontSize=10, leading=15, wordWrap='CJK')
-    def para(value):
-        return Paragraph(escape(str(value)).replace('\n', '<br/>'), style)
+    bold = ParagraphStyle('prominent', parent=style, fontName='AnnamReceiptBold', fontSize=13, leading=18)
+    def para(value, prominent=False):
+        return Paragraph(escape(str(value)).replace('\n', '<br/>'), bold if prominent else style)
     story = [para(title), Spacer(1, 12)]
     for value in paragraphs:
         if value:
-            story.extend([para(value), Spacer(1, 6)])
-    table = Table([[para(a), para(b)] for a,b in rows], colWidths=[350, 145], repeatRows=1, hAlign='LEFT')
+            story.extend([para(value, value in emphasized), Spacer(1, 6)])
+    table = Table([[para(a, 0 < index <= item_rows), para(b)] for index,(a,b) in enumerate(rows)], colWidths=[350, 145], repeatRows=1, hAlign='LEFT')
     table.setStyle(TableStyle([('VALIGN',(0,0),(-1,-1),'TOP'),('LINEBELOW',(0,0),(-1,0),1,colors.grey),('BOTTOMPADDING',(0,0),(-1,-1),8)]))
     story.append(table)
     SimpleDocTemplate(stream, title=title, author='Annam Foods', leftMargin=40, rightMargin=40).build(story)
@@ -62,7 +65,7 @@ def invoice_pdf(invoice):
     if seller.get('gst_mode') == 'composition':
         rows.append(('Composition taxable person, not eligible to collect tax on supplies.', ''))
     rows.append((seller.get('footer', ''), ''))
-    return _document(f'{invoice.get_kind_display()} {invoice.number}', details, rows)
+    return _document(f'{invoice.get_kind_display()} {invoice.number}', details, rows, emphasized=[details[0], buyer.get('name'), buyer.get('billing_address'), ', '.join(bill['address_lines']), f"Payment: {bill['payment_label']} · Reference: {bill['settlement_reference']}"], item_rows=len(bill['lines']))
 
 
 def test_receipt_pdf(order):

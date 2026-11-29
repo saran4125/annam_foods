@@ -30,7 +30,7 @@ def meal_group(items, slot_key, fulfilment):
     return key if key in GROUP_LABELS else 'other'
 
 
-def grouped_orders(queryset, *, selected='', query='', status=''):
+def grouped_orders(queryset, *, selected='', query='', status='', sort='recent'):
     selected = selected if selected in GROUP_LABELS else 'all'
     counts = Counter()
     selected_ids = []
@@ -50,14 +50,14 @@ def grouped_orders(queryset, *, selected='', query='', status=''):
             continue
         tabs.append({'key': key, 'label': label, 'count': counts[key], 'active': selected == key,
                      'combined': '+' in key,
-                     'url': '?' + urlencode({'meal_group': key, 'q': query, 'status': status})})
+                     'url': '?' + urlencode({'meal_group': key, 'q': query, 'status': status, 'sort':sort})})
     if selected != 'all':
         queryset = queryset.filter(pk__in=selected_ids)
     return queryset, {
         'meal_group': selected, 'meal_group_label': GROUP_LABELS[selected],
         'meal_tabs': [tab for tab in tabs if not tab['combined']],
         'combined_tabs': [tab for tab in tabs if tab['combined']],
-        'pagination_query': urlencode({'meal_group': selected, 'q': query, 'status': status}),
+        'pagination_query': urlencode({'meal_group': selected, 'q': query, 'status': status, 'sort':sort}),
     }
 
 

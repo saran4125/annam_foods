@@ -62,7 +62,7 @@ def test_snapshot_preview_rolls_back_and_apply_reuses_products_and_matches_requi
         assert search_shop().filter(pk=item.pk).exists()
     for row in data['sold_out']:
         item=finder.find(row['name']);assert item and not item.in_stock
-        assert not search_shop().filter(pk=item.pk).exists()
+        assert search_shop().get(pk=item.pk).stock_sold_out
     for name in data['stock_off']:assert not finder.find(name).in_stock
     assert finder.find('Mavadu Karam').price==Decimal('280')
     assert 'verify pack size' in finder.find('Mavadu Karam').admin_notes

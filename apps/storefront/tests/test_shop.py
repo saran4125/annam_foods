@@ -117,3 +117,17 @@ def test_stale_cart_form_gets_a_friendly_reload_not_a_raw_403(kitchen, shop):
     assert b"out of date" in page.content           # the message is shown once
     other = c.post("/somewhere-else/", {}, HTTP_HOST=HOST)
     assert other.status_code in (403, 404)
+
+
+def test_zero_quantity_shop_product_stays_visible_but_cannot_be_ordered_and_restock_reopens_it(client,kitchen,shop):
+    from apps.catalog.inventory import configure
+    with tenant_context(kitchen):
+        bucket=configure(shop['butter'],tracked=True,quantity=0)
+    for url in ['/shop/',f"/item/{shop['butter'].pk}/"]:
+        r=client.get(url,HTTP_HOST=HOST)
+        assert r.status_code==200 and b'Butter Murukku' in r.content and b'Out of stock' in r.content
+    _shop_add(client,shop['butter'])
+    assert not client.session.get('cart',{}).get('items',{})
+    with tenant_context(kitchen):configure(shop['butter'],tracked=True,quantity=3,revision=bucket.revision)
+    r=client.get(f"/item/{shop['butter'].pk}/",HTTP_HOST=HOST)
+    assert b'Out of stock' not in r.content and b'Add to cart' in r.content

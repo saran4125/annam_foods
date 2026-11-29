@@ -21,7 +21,7 @@ def test_stock_switch_is_staff_only_scoped_and_separate_from_visibility(signed_i
     assert response['Location']=='/manage/categories/'
     item.refresh_from_db();assert not item.in_stock and item.active
     with tenant_context(kitchens[0]):
-        assert not search_shop().filter(pk=item.pk).exists()
+        assert search_shop().get(pk=item.pk).stock_sold_out
         with pytest.raises(ItemNotOnMenu):price_courier_lines([RequestedLine(item.pk,1)])
         assert item.pk not in [row['id'] for row in staff_catalog()]
         assert not OrderLineForm({'item':item.pk,'meal':'snacks','quantity':1}).is_valid()
@@ -40,9 +40,10 @@ def test_sold_out_stock_blocks_a_crafted_cart_add_and_removes_stale_lines(signed
     signed_in.post('/cart/add/',{'kind':'shop','item_id':item.pk,'delta':1},HTTP_HOST=HOST)
     response=signed_in.get('/cart/',HTTP_HOST=HOST)
     assert b'data-testid="cart-empty"' in response.content
-    assert signed_in.get(f'/shop/item/{item.pk}/',HTTP_HOST=HOST).status_code==404
+    assert signed_in.get(f'/item/{item.pk}/',HTTP_HOST=HOST).status_code==200
     page=signed_in.get('/shop/',HTTP_HOST=HOST)
-    assert item.pk not in [p.pk for p in page.context['items']]
+    assert item.pk in [p.pk for p in page.context['items']]
+    assert b'Out of stock' in page.content
 
 
 def test_global_stock_respects_date_menu_availability_and_preserves_internal_notes(signed_in,kitchens,catalog):
