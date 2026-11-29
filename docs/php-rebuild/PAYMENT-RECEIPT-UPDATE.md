@@ -1,3 +1,11 @@
+# Larger cash on delivery badge — 29 November 2026
+
+Increased the centred green COD badge from 11px to 14px on screen/print and
+from 9pt to 11pt in native PDFs, with more badge padding. Invoice values and
+payment state are unchanged.
+
+---
+
 # Centred cash on delivery header — 29 November 2026
 
 Unpaid COD invoices show Cash on delivery once in a green badge beneath the
