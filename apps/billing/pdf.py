@@ -8,6 +8,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
 from django.conf import settings
+from django.utils import timezone
 from .presentation import receipt_details
 
 
@@ -33,39 +34,102 @@ def _document(title, paragraphs, rows, *, emphasized=(), item_rows=0):
     return stream.getvalue()
 
 
+def _invoice_logo(source):
+    """Only local, public image files; PDF rendering never makes network requests."""
+    from urllib.parse import unquote, urlsplit
+    from django.contrib.staticfiles import finders
+    parsed=urlsplit(source or '')
+    relative=unquote(parsed.path.removeprefix('/media/')) if parsed.path.startswith('/media/') else ''
+    if relative and '..' not in Path(relative).parts and not relative.startswith('website/'):
+        root=Path(settings.MEDIA_ROOT).resolve()
+        candidate=(root/relative).resolve()
+        if candidate.is_relative_to(root) and candidate.is_file():return candidate
+        bundled=finders.find('public-media/'+relative)
+        if bundled:return Path(bundled)
+    return None
+
+
 def invoice_pdf(invoice):
-    bill = receipt_details(invoice)
-    seller, buyer = invoice.seller, invoice.buyer
-    details = [('Payment received' if bill['payment_received'] else 'Payment refunded' if bill['payment_refunded'] else 'Cash on delivery' if bill['cash_on_delivery'] else 'UNPAID — PAYMENT NOT RECEIVED'), seller.get('name'), seller.get('address'),
-               f"{seller.get('state', '')} · State code {seller.get('state_code', '')}",
-               f"GSTIN: {seller.get('gstin', '')} · FSSAI: {seller.get('fssai_no', '')}",
-               f'Issued: {invoice.issued_at:%d %b %Y}',
-               f"Order: {buyer.get('order_no', '')}", buyer.get('name'), buyer.get('phone'),
-               buyer.get('business_name'), buyer.get('gstin'), buyer.get('billing_address'),
-               ', '.join(bill['address_lines']),
-               f"Payment: {bill['payment_label']} · Reference: {bill['settlement_reference']}"]
-    rows = [('Items / taxes', 'Amount')]
-    for line in bill['lines']:
-        text = f"{line['description']}\n{line['quantity']} × ₹{line['unit_price']}"
-        if line.get('sac'):
-            text += f" · SAC / HSN {line['sac']}"
-        if bill['tax_registered']:
-            text += f"\nTaxable ₹{line['taxable']} · GST {line['tax_rate']}%: ₹{line['tax']}"
-        if line['discount_amount']:
-            text += f"\nDiscount ₹{line['discount_amount']}"
-        rows.append((text, f"₹{line['amount']:.2f}"))
-    rows.extend([('Taxable value', f'₹{invoice.taxable:.2f}'), ('CGST', f'₹{invoice.cgst:.2f}'),
-                 ('SGST', f'₹{invoice.sgst:.2f}'), ('IGST', f'₹{invoice.igst:.2f}'),
-                 ('Round off', f'₹{invoice.round_off:.2f}'), ('Total paid' if bill['payment_received'] else 'Total payable', f'₹{invoice.total:.2f}'),
-                 (invoice.amount_words, '')])
-    if bill['issued_unpaid'] and not bill['payment_received'] and not bill['payment_refunded']:
-        rows.append(('Amount due — cash on delivery' if bill['cash_on_delivery'] else 'Amount due — payment not received', f"₹{bill['amount_due']:.2f}"))
-    if buyer.get('courier_deferred'):
-        rows.append(('Courier charges are payable separately after dispatch.', ''))
-    if seller.get('gst_mode') == 'composition':
-        rows.append(('Composition taxable person, not eligible to collect tax on supplies.', ''))
-    rows.append((seller.get('footer', ''), ''))
-    return _document(f'{invoice.get_kind_display()} {invoice.number}', details, rows, emphasized=[details[0], buyer.get('name'), buyer.get('billing_address'), ', '.join(bill['address_lines']), f"Payment: {bill['payment_label']} · Reference: {bill['settlement_reference']}"], item_rows=len(bill['lines']))
+    """A4 invoice with the same columns/sections as the browser print layout."""
+    from decimal import Decimal
+    from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Image, KeepTogether, LongTable
+    for name,file in [('AnnamReceipt','DejaVuSans.ttf'),('AnnamReceiptBold','DejaVuSans-Bold.ttf')]:
+        if name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(name,str(Path(settings.BASE_DIR)/'resources/fonts'/file)))
+    bill=receipt_details(invoice);seller,buyer=invoice.seller,invoice.buyer
+    normal=ParagraphStyle('invoice',fontName='AnnamReceipt',fontSize=9,leading=12,wordWrap='CJK')
+    def para(text, *, bold=False, size=9, align=0):
+        style=ParagraphStyle('cell',parent=normal,fontName='AnnamReceiptBold' if bold else 'AnnamReceipt',fontSize=size,leading=size*1.35,alignment=align)
+        return Paragraph(escape(str(text or '')).replace('\n','<br/>'),style)
+    def money(value):return f'₹{Decimal(str(value)):.2f}'
+    width=A4[0]-20*mm
+    def table(rows, widths, *, grid=False, repeat=0):
+        t=LongTable(rows,colWidths=widths,repeatRows=repeat,hAlign='LEFT')
+        styles=[('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),6),('RIGHTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]
+        if grid:styles += [('GRID',(0,0),(-1,-1),.5,colors.HexColor('#888888')),('BACKGROUND',(0,0),(-1,0),colors.HexColor('#f1f1f1'))]
+        t.setStyle(TableStyle(styles));return t
+    seller_block=[];logo=_invoice_logo(bill['logo_url'])
+    if logo:
+        from PIL import Image as PILImage
+        with PILImage.open(logo) as image:w,h=image.size
+        scale=min(82/w,42/h);seller_block += [Image(str(logo),width=w*scale,height=h*scale,hAlign='LEFT'),Spacer(1,5)]
+    seller_block += [para(seller.get('name'),bold=True,size=12),para(seller.get('address')),para(' · '.join(filter(None,[seller.get('state'),('State code '+seller['state_code']) if seller.get('state_code') else ''])))]
+    if seller.get('gstin'):seller_block.append(para('GSTIN: '+seller['gstin']))
+    if bill['tagline']:seller_block.append(para(bill['tagline'],size=8))
+    meta=[para('Invoice No: '+invoice.number,bold=True,size=8,align=TA_RIGHT),para('Invoice date: '+timezone.localtime(invoice.issued_at).strftime('%d-%m-%Y'),size=8,align=TA_RIGHT)]
+    if bill['is_credit'] and invoice.original_id:meta.append(para('Original bill: '+invoice.original.number,size=8,align=TA_RIGHT))
+    header=table([[seller_block,para(bill['document_title'],bold=True,size=12,align=TA_CENTER),meta]],[width*.40,width*.24,width*.36]);header.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.6,colors.grey)]))
+    shipping=[para('Collection details' if bill['collection'] else 'Shipping address',bold=True),para(buyer.get('name'),bold=True,size=12),para(buyer.get('phone'))]
+    if bill['collection']:shipping.append(para('Collection'))
+    if bill['address_lines']:shipping.append(para(', '.join(bill['address_lines']),bold=True,size=10))
+    if bill['delivery_date']:shipping.append(para(('Collection' if bill['collection'] else 'Delivery')+': '+bill['delivery_date'].strftime('%d-%m-%Y'),size=8))
+    billing=[para('Billing address',bold=True)]
+    if buyer.get('business_name'):billing.append(para(buyer['business_name'],bold=True))
+    billing.append(para(buyer.get('billing_address') or ('Not separately provided' if bill['collection'] and not bill['address_lines'] else 'Same as shipping address'),bold=bool(buyer.get('billing_address')),size=10))
+    if buyer.get('gstin'):billing.append(para('GSTIN: '+buyer['gstin']))
+    order_meta=[para('Order No: '+str(buyer.get('order_no','')),bold=True,size=8,align=TA_RIGHT)]
+    if buyer.get('slot'):order_meta.append(para('Meal: '+buyer['slot'],size=8,align=TA_RIGHT))
+    addresses=table([[shipping,billing,order_meta]],[width*.40,width*.33,width*.27]);addresses.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]))
+    story=[header,Spacer(1,6),addresses,Spacer(1,10)]
+    rows=[[para('Credited items' if bill['is_credit'] else 'Item',bold=True),para('Quantity',bold=True,size=8,align=TA_CENTER),para('Unit price',bold=True,align=TA_RIGHT),para('Total',bold=True,align=TA_RIGHT)]]
+    for line in bill['product_lines']:
+        description=[para(line['description'],bold=True,size=11)]
+        if bill['is_credit']:description.append(para('Original order: '+str(buyer.get('order_no','')),size=8))
+        if line.get('sac'):description.append(para('SAC / HSN: '+str(line['sac']),size=8))
+        if line['discount_amount']:description.append(para('Discount: '+money(line['discount_amount']),size=8))
+        if bill['tax_registered']:description.append(para(f"Taxable: {money(line['taxable'])} · GST {line['tax_rate']}%: {money(line['tax'])}",size=8))
+        rows.append([description,para(line['quantity'],bold=True,size=12,align=TA_CENTER),para(money(line['unit_price']),size=10,align=TA_RIGHT),para(money(line['amount']),size=10,align=TA_RIGHT)])
+    story.append(table(rows,[width*.50,width*.12,width*.19,width*.19],grid=True,repeat=1))
+    totals=[['Subtotal'+(' (taxable)' if bill['tax_registered'] else ''),bill['items_subtotal']]]
+    if bill['delivery_line']:totals.append(['Delivery charge'+(' (taxable)' if bill['tax_registered'] else ''),bill['delivery_amount']])
+    if bill['discount'] and not bill['is_credit']:totals.append(['Discount included above',bill['discount']])
+    if bill['tax_registered']:totals += [[label,getattr(invoice,label.lower())] for label in ('CGST','SGST','IGST')]
+    if invoice.round_off:totals.append(['Round off',invoice.round_off])
+    total_label='Credit total' if bill['is_credit'] else 'Original total' if bill['payment_refunded'] else 'Total paid' if bill['payment_received'] else 'Total payable'
+    total_rows=[[para(label,size=9),para(money(amount),bold=True,size=9,align=TA_RIGHT)] for label,amount in totals]
+    total_rows.append([para(total_label,bold=True,size=11),para(money(invoice.total),bold=True,size=13,align=TA_RIGHT)])
+    total_table=table(total_rows,[width*.48*.56-6,width*.48*.44-6]);total_table.setStyle(TableStyle([('LINEABOVE',(0,len(total_rows)-1),(-1,-1),.5,colors.grey),('RIGHTPADDING',(-1,0),(-1,-1),0)]))
+    bottom=[Spacer(1,6),table([[para('In words: '+invoice.amount_words,size=8),total_table]],[width*.52,width*.48])]
+    status='Credit note issued' if bill['is_credit'] else 'Payment refunded' if bill['payment_refunded'] else 'Payment received' if bill['payment_received'] else 'Cash on delivery — payment pending' if bill['cash_on_delivery'] else 'UNPAID — payment not received'
+    payment=[]
+    if not bill['is_credit']:payment.append(para('Mode of payment: '+bill['payment_label'],bold=True,size=11))
+    payment.append(para(status,bold=True,size=10))
+    if bill['issued_unpaid'] and not bill['payment_received'] and not bill['payment_refunded']:payment.append(para('Amount due: '+money(bill['amount_due']),bold=True,size=10))
+    if bill['settlement_reference']:payment.append(para(('Reason' if bill['is_credit'] else 'Reference')+': '+bill['settlement_reference'],size=8))
+    band=table([[payment]],[width]);band.setStyle(TableStyle([('LINEABOVE',(0,0),(-1,-1),.5,colors.grey),('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]));bottom.append(band)
+    if buyer.get('courier_deferred'):bottom.append(para('Courier charges are payable separately after dispatch.',size=8))
+    if seller.get('gst_mode')=='composition':bottom.append(para('Composition taxable person, not eligible to collect tax on supplies.',size=8))
+    for label,value in bill['bank_rows']:bottom.append(para(label+': '+value,size=8))
+    if seller.get('fssai_no'):bottom.append(para('FSSAI: '+seller['fssai_no'],size=8))
+    if seller.get('footer'):bottom.append(para(seller['footer'],size=8))
+    story.append(KeepTogether(bottom))
+    def footer(canvas,doc):
+        canvas.saveState();canvas.setStrokeColor(colors.grey);canvas.line(10*mm,16*mm,A4[0]-10*mm,16*mm);canvas.setFont('AnnamReceipt',8);canvas.drawString(10*mm,12*mm,'This is a computer-generated invoice; no signature is required.');canvas.setFont('AnnamReceipt',7);canvas.drawRightString(A4[0]-10*mm,8*mm,f'{invoice.number} · Page {doc.page}');canvas.restoreState()
+    stream=BytesIO();SimpleDocTemplate(stream,pagesize=A4,title=bill['document_title']+' '+invoice.number,author=seller.get('name','Annam Foods'),leftMargin=10*mm,rightMargin=10*mm,topMargin=10*mm,bottomMargin=22*mm).build(story,onFirstPage=footer,onLaterPages=footer)
+    return stream.getvalue()
 
 
 def test_receipt_pdf(order):

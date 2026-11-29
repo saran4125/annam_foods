@@ -103,7 +103,7 @@ def test_tomorrow_meals_can_be_ordered_today_with_delivery_in_payment_and_invoic
         assert invoice.total == order.total == Decimal('260')
         assert sum(Decimal(line['taxable']) + Decimal(line['tax']) for line in invoice.lines) == invoice.total
         html = render_to_string('billing/_invoice_body.html', {'invoice': invoice})
-        assert 'Delivery fee' in html and 'included in the total paid' in html
+        assert 'Delivery charge' in html and 'Total paid' in html
 
 
 def test_switching_period_after_review_cannot_place_the_old_meal(client, kitchen, menu, three_meals):

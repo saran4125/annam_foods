@@ -1,0 +1,48 @@
+from copy import deepcopy
+from decimal import Decimal
+from io import BytesIO
+import pytest
+from pypdf import PdfReader
+from django.template.loader import render_to_string
+from apps.tenancy.context import tenant_context
+from apps.tenancy.models import BillingProfile
+from apps.billing.services import issue_bill
+from apps.billing.presentation import receipt_details
+from apps.billing.pdf import invoice_pdf
+from .test_services import billing_order
+
+
+@pytest.mark.django_db
+def test_three_product_cod_download_is_one_a4_page_with_logo_columns_and_matching_total(billing_order):
+    tenant,order=billing_order
+    order.items=[{'name':name,'quantity':1,'unit_price':amount,'line_total':amount} for name,amount in [('Cow Ghee - 500gm','360.00'),('Pottu Kadalai Urundai','99.98'),('Pasiparuppu Laddu (5)','90.00')]]
+    order.subtotal=Decimal('549.98');order.delivery_fee=40;order.total=Decimal('589.98');order.payment_mode='cod';order.payment_status='cod_pending'
+    order.address={'recipient_name':'Sample Customer','phone':'919000000000','line1':'H109/G1, Waves Apartments, 3rd Seaward Road, Valmiki Nagar','city':'Thiruvanmiyur','state':'Tamil Nadu','pincode':'600041'};order.save()
+    with tenant_context(tenant):
+        config=tenant.config;config.theme={'billing_logo_url':'/media/brand/annam-bill-logo.png'};config.save()
+        BillingProfile.objects.filter(tenant=tenant).update(gst_mode='unregistered')
+        invoice=issue_bill(order,allow_unpaid=True);before=deepcopy((invoice.seller,invoice.buyer,invoice.lines,invoice.total))
+        details=receipt_details(invoice);html=render_to_string('billing/_invoice_body.html',{'invoice':invoice});reader=PdfReader(BytesIO(invoice_pdf(invoice)))
+        assert len(reader.pages)==1
+        page=reader.pages[0];text=page.extract_text()
+        for value in ('INVOICE','Quantity','Unit price','549.98','40.00','589.98','Cash on delivery','Amount due','no signature is required'):assert value in text
+        assert page.images and abs(float(page.mediabox.width)-595.28)<1
+        assert len(details['product_lines'])==3 and details['items_subtotal']==Decimal('549.98') and details['delivery_amount']==40
+        assert '<th scope="col">Quantity</th>' in html and 'Same as shipping address' in html
+        assert 'CGST' not in html and 'GSTIN:' not in html and 'Original price' not in html
+        invoice.refresh_from_db();order.refresh_from_db()
+        assert (invoice.seller,invoice.buyer,invoice.lines,invoice.total)==before and order.payment_status=='cod_pending'
+
+
+@pytest.mark.django_db
+def test_long_invoice_repeats_product_headings_and_keeps_due_with_total(billing_order):
+    tenant,order=billing_order
+    order.items=[{'name':f'Product {i:02} with a longer descriptive name','quantity':1,'unit_price':'100.00','line_total':'100.00'} for i in range(60)]
+    order.subtotal=6000;order.delivery_fee=0;order.total=6000;order.payment_mode='cod';order.payment_status='cod_pending';order.save()
+    with tenant_context(tenant):
+        BillingProfile.objects.filter(tenant=tenant).update(gst_mode='unregistered')
+        invoice=issue_bill(order,allow_unpaid=True);pages=PdfReader(BytesIO(invoice_pdf(invoice))).pages
+        assert len(pages)>1
+        assert all('Quantity' in page.extract_text() for page in pages[:-1])
+        assert 'Total payable' in pages[-1].extract_text() and 'Amount due' in pages[-1].extract_text()
+        assert '6,000' in pages[-1].extract_text() or '6000.00' in pages[-1].extract_text()

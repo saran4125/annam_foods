@@ -86,8 +86,23 @@ def receipt_details(invoice):
     except ValueError:
         delivery_date = None
     tagline = seller.get('tagline', invoice.tenant.config.tagline)
+    # Delivery is a frozen invoice line, moved visually to the totals block.
+    product_lines = list(lines)
+    delivery_line = None
+    if invoice.kind != 'credit_note' and product_lines and product_lines[-1]['description'] == 'Delivery fee':
+        delivery_line = product_lines.pop()
+    registered = seller.get('gst_mode') == 'regular'
+    base_key = 'taxable' if registered else 'amount'
+    items_subtotal = sum((Decimal(str(line[base_key])) for line in product_lines), Decimal('0'))
+    delivery_amount = Decimal(str(delivery_line[base_key])) if delivery_line else Decimal('0')
+    bank = seller.get('bank_details') if isinstance(seller.get('bank_details'),dict) else {}
+    bank_rows = [(label, bank.get(key) or seller.get(key)) for key,label in
+        [('bank_name','Bank'),('account_holder','Account holder'),('account_number','Account number'),('ifsc','IFSC code'),('swift_code','SWIFT code')]
+        if bank.get(key) or seller.get(key)]
+    document_title = {'bill':'INVOICE','tax_invoice':'TAX INVOICE','bill_of_supply':'BILL OF SUPPLY','credit_note':'CREDIT NOTE'}.get(invoice.kind,'INVOICE')
     return {**invoice_payment(invoice), 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
-            'address_lines': address_lines,
+            'address_lines': address_lines, 'document_title':document_title, 'product_lines':product_lines,
+            'items_subtotal':items_subtotal, 'delivery_amount':delivery_amount, 'delivery_line':delivery_line, 'bank_rows':bank_rows,
             'collection': address.get('fulfilment') == 'Collection',
             'cash_on_delivery': invoice.payment_mode == PaymentMode.COD,
             'lines': lines, 'discount': discount, 'payment_label': payment,
