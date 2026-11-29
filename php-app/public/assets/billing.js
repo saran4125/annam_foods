@@ -5,6 +5,17 @@
   if (!catalogNode) return;
   const catalog = JSON.parse(catalogNode.textContent);
   const areas = JSON.parse(document.getElementById('billing-delivery-areas').textContent);
+  const form = document.getElementById('booking-form');
+  const zone = document.getElementById('id_zone');
+  const postal = form.elements.postal_code;
+  function syncArea() {
+    const area = areas.find(a => String(a.id) === zone.value);
+    form.elements.fulfilment_method.value = area ? 'local' : zone.value;
+    postal.readOnly = !!area;
+    if (area) postal.value = area.pincode;
+    else if (zone.value !== 'courier') postal.value = '';
+    updateSummary();
+  }
   const items = new Map(catalog.map(item => [String(item.id), item]));
   const lines = document.getElementById('order-lines');
   const totalForms = document.getElementById('id_lines-TOTAL_FORMS');
@@ -12,12 +23,14 @@
   const cents = value => Math.round(Number(value) * 100);
   const el = (tag, className, text) => { const node = document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; };
   function updateSummary() {
-    let subtotal=0;
+    let subtotal=0;const mealKeys=new Set();
     const summary=document.getElementById('summary-items'); summary.replaceChildren();
     lines.querySelectorAll('[data-line]').forEach(row => {
       if(row.querySelector('[name$="-DELETE"]').checked) return;
       const item=items.get(row.querySelector('select').value);
       const qty=Number(row.querySelector('[name$="-quantity"]').value);
+      const meal=row.querySelector('[name$="-meal"]')?.value;
+      if(item && meal) mealKeys.add(meal);
       const amount=item && Number.isInteger(qty) && qty>0 && qty<=999 ? cents(item.price)*qty : 0;
       row.querySelector('[data-line-total]').textContent=item ? money(amount/100) : '—';
       subtotal+=amount;
@@ -27,9 +40,15 @@
     const area=areas.find(a=>String(a.id)===document.getElementById('id_zone').value);
     const delivery=area?cents(area.fee):0;
     document.getElementById('summary-subtotal').textContent=money(subtotal/100);
-    document.getElementById('summary-delivery').textContent=money(delivery/100);
+    document.getElementById('summary-delivery').textContent=zone.value==='courier'?'After dispatch':zone.value?money(delivery/100):'Select area';
     document.getElementById('summary-total').textContent=money((subtotal+delivery)/100);
-    document.getElementById('minimum-note').textContent=area && subtotal<cents(area.minimum) ? `Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.` : '';
+    let warning = !zone.value ? 'Select a delivery area or collection / takeaway.' : '';
+    if(area && subtotal<cents(area.minimum)) warning=`Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.`;
+    if(area?.slot_keys?.length && [...mealKeys].some(key=>!area.slot_keys.includes(key))) warning='This delivery area does not serve every selected meal. Choose another area or change the items.';
+    if(mealKeys.has('dinner') && mealKeys.size>1) warning='Dinner requires a separate order.';
+    if(zone.value==='courier' && [...mealKeys].some(key=>key!=='snacks')) warning='Courier delivery is available for shop products only.';
+    zone.setCustomValidity(warning);
+    document.getElementById('minimum-note').textContent=warning;
   }
   function setupRow(row) {
     const select=row.querySelector('select');
@@ -98,6 +117,6 @@
     const row=lines.lastElementChild;setupRow(row);row.querySelector('details').open=true;
   });
   document.addEventListener('click',event=>{document.querySelectorAll('.b-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false;});});
-  document.getElementById('id_zone').addEventListener('change',updateSummary);
-  updateSummary();
+  zone.addEventListener('change',syncArea);
+  syncArea();
 })();

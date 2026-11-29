@@ -1,3 +1,23 @@
+# Explicit staff delivery choice and returning-customer area — 29 November 2026
+
+Manual/WhatsApp booking starts with Select delivery area. Staff must select a
+current local area, explicit collection/takeaway, or eligible outside-Chennai
+courier delivery. Blank choices fail server validation instead of becoming free
+collection. Local area selection supplies the pincode and current fee; the pincode
+is read-only in the form, and posted pincode/fee values cannot replace area rules.
+Minimums, active-area checks and meal restrictions remain enforced on save.
+
+Phone lookup restores the saved customer name/address and exact active area,
+including its pincode and current displayed fee. Stable area IDs survive renames;
+unavailable or ambiguous saved areas require a fresh choice. Staff may change
+areas and see a new charge. Earlier order snapshots remain unchanged.
+
+Validation covers missing choice, explicit free collection, same-pincode areas,
+current fee, authoritative pincode, minimums, meal restrictions, inactive saved
+areas, tenant isolation, and returning-customer mobile/desktop booking flows.
+
+---
+
 # Record COD collection against its issued invoice — 29 November 2026
 
 Existing COD invoice collection says Confirm payment received. The order page

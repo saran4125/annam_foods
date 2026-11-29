@@ -7,12 +7,17 @@ final class StaffBooking {
     public function create(array $input,string $actor):array {
         $name=trim((string)($input['name']??''));if(!$name||mb_strlen($name)>120)throw new HttpError(422,'Enter the customer name.');
         $country=trim((string)($input['country']??'India'))?:'India';
-        $details=['name'=>$name,'phone'=>Orders::phone((string)($input['phone']??''),$country),'email'=>'','payment_method'=>$input['payment_method']??'manual','line1'=>trim((string)($input['address']??'')),'country'=>$country,'state'=>trim((string)($input['state']??'Tamil Nadu')),'city'=>trim((string)($input['city']??'')),'pincode'=>trim((string)($input['postal_code']??'')),'zone_id'=>empty($input['zone_id'])?null:(int)$input['zone_id'],'collection'=>empty($input['zone_id'])&&($input['fulfilment_method']??'')!=='courier'];
+        $selection=(string)($input['zone_id']??'');$method=$input['fulfilment_method']??'';
+        if(in_array($selection,['collection','courier'],true))$method=$selection;
+        $collection=$method==='collection'&&(!$selection||$selection==='collection');
+        $details=['name'=>$name,'phone'=>Orders::phone((string)($input['phone']??''),$country),'email'=>'','payment_method'=>$input['payment_method']??'manual','line1'=>trim((string)($input['address']??'')),'country'=>$country,'state'=>trim((string)($input['state']??'Tamil Nadu')),'city'=>trim((string)($input['city']??'')),'pincode'=>trim((string)($input['postal_code']??'')),'zone_id'=>ctype_digit($selection)&&((int)$selection)>0?(int)$selection:null,'collection'=>$collection];
         if(!in_array($details['payment_method'],['manual','cod'],true)||mb_strlen($details['line1'])>2000)throw new HttpError(422,'Check the payment method and address.');
         $channel=$input['channel']??'manual';if(!in_array($channel,['manual','whatsapp'],true))throw new HttpError(422,'Choose a valid booking channel.');
         $token=$input['token']??'';if(!is_string($token)||!preg_match('/^[a-f0-9]{32}$/D',$token)||!isset($_SESSION['staff_tokens'][$token]))throw new HttpError(422,'Reload the booking form before submitting.');
-        return $this->store->db->transaction(function()use($input,$actor,$details,$channel,$token){
+        return $this->store->db->transaction(function()use($input,$actor,$details,$channel,$token,$method,$selection){
             $this->store->lock();$orders=new Orders($this->store);$existing=$this->store->db->one('SELECT id FROM orders_order WHERE tenant_id=? AND external_ref=?',[$this->store->id(),'billing:'.$token]);if($existing)return $orders->get((int)$existing['id']);
+            if(!$details['zone_id']&&!$details['collection']&&$method!=='courier')throw new HttpError(422,'Select a delivery area or explicitly choose collection / takeaway.');
+            if($details['zone_id']&&in_array($method,['collection','courier'],true))throw new HttpError(422,'Choose one delivery area or collection method.');
             $lines=[];$lineIndexes=[];$keys=[];$quantities=$input['quantities']??[];if(!is_array($quantities)||count($quantities)>10000)throw new HttpError(422,'Choose valid items.');
             $entries=[];
             if(isset($input['booking_lines'])){
@@ -27,7 +32,7 @@ final class StaffBooking {
             }
             if(!$lines||count($lines)>50)throw new HttpError(422,'Choose 1 to 50 items.');Delivery::combination($keys);
             $subtotal=array_sum(array_map(fn($l)=>Money::parse($l['line_total']),$lines));$fee=0;$zone=[];$deferred=false;
-            if(($input['fulfilment_method']??'')==='courier'){
+            if($method==='courier'){
                 if(array_values(array_unique($keys))!==['snacks']||!$details['line1']||!$details['city'])throw new HttpError(422,'Courier orders require only Snacks, a delivery address and city.');
                 $delivery=(new Delivery($this->store))->snacks($details,$subtotal);if(!$delivery['deferred'])throw new HttpError(422,'Select the approved local delivery area.');$deferred=true;$zone=$delivery['zone'];
             }elseif($details['zone_id']){
