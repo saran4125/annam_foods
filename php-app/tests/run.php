@@ -518,6 +518,20 @@ try {
         $store->db->rows('UPDATE catalog_menuitem SET active=false WHERE tenant_id=? AND id=?',[$store->id(),$item]);
         check($store->publishedMenu($next,$slot)===[],'Archived item reappeared');
     });
+    test('meal stock switches are independent by date and preserve quantity settings',function()use($store,$resources){
+        $slots=[];foreach(['breakfast','lunch','dinner'] as $key)$slots[$key]=$resources->save('slots',null,['label'=>'Stock '.$key,'key'=>'stock-'.$key,'sort'=>8,'active'=>1,'order_cutoff'=>'23:59:59']);
+        $id=$resources->save('dishes',null,['name'=>'Shared stock test','fulfilment'=>'scheduled','price'=>'100','active'=>1,'in_stock'=>1]);$day=date('Y-m-d',strtotime('+1 day'));$later=date('Y-m-d',strtotime('+2 day'));
+        foreach($slots as $slot){$store->setDayAvailability($day,$slot,$id,true,0);$store->setDayAvailability($later,$slot,$id,true,0);}
+        $inventory=new Annam\Inventory($store);$inventory->configure($id,$day,$slots['breakfast'],true,3,'set',0);$inventory->setMealStock($id,$day,$slots['breakfast'],false);
+        check($store->menu($day,$slots['breakfast'])===[],'Breakfast remains orderable');
+        check(count($store->menu($day,$slots['dinner']))===1&&count($store->menu($later,$slots['breakfast']))===1,'Stock leaked to another meal/date');
+        check(Store::soldOut($store->publishedMenu($day,$slots['breakfast'])[0]),'Sold out breakfast hidden');
+        $state=$inventory->state($store->item($id),$day,$slots['breakfast']);check($state['tracked']&&(int)$state['remaining']===3,'Switch changed quantities');
+        $inventory->setMealStock($id,$day,$slots['breakfast'],true);check(count($store->menu($day,$slots['breakfast']))===1,'Restock failed');
+        check($store->item($id)['in_stock'],'Shared master flag changed');
+        $store->db->rows('UPDATE catalog_menuitem SET in_stock=false WHERE tenant_id=? AND id=?',[$store->id(),$id]);
+        check(count($store->menu($day,$slots['breakfast']))===1&&$store->menu($day,$slots['dinner'])===[],'Explicit per-meal stock did not override old shared flag');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

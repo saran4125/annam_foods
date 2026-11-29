@@ -592,7 +592,8 @@
     "on_date": "DATE",
     "tracked": "BOOLEAN",
     "remaining": "INTEGER",
-    "revision": "INTEGER"
+    "revision": "INTEGER",
+    "in_stock_override": "BOOLEAN"
   },
   "orders_stockreservation": {
     "id": "INTEGER",

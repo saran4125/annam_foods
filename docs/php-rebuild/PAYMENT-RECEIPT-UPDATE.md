@@ -1,3 +1,21 @@
+# Separate meal/date stock and staff recovery — 29 November 2026
+
+Dated meal stock switches now write an independent inventory-bucket override.
+Breakfast, Lunch, Dinner and future dates stay separate for a shared dish.
+Quantity controls are preserved. Cart, booking and reservation checks respect
+that exact state, including overrides of the old global flag. Undated library
+switches direct staff to choose a date; shop stock remains global.
+
+Expired staff login POSTs safely redirect to a fresh staff GET, retaining a safe
+staff destination. Other rejected staff submissions show staff recovery without
+customer cart/navigation copy. CSRF/authentication checks remain enforced.
+
+Validation: native SQLite/PostgreSQL stock tests; browser tests for actual stock
+switches, Dinner/next-day independence, sold-out display and stale admin/billing
+sign-ins in PHP and Python. Full branch Python suites are also required.
+
+---
+
 # Sold-out dishes stay visible — 28 November 2026
 
 Home meal previews and customer menus use the published date menu: active,

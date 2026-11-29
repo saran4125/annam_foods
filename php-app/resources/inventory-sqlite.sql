@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS catalog_inventorybucket (
+ in_stock_override BOOLEAN,
  id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER NOT NULL REFERENCES tenancy_tenant(id),item_id INTEGER NOT NULL REFERENCES catalog_menuitem(id),
  bucket_key TEXT NOT NULL,slot_id INTEGER REFERENCES catalog_slot(id),on_date TEXT,
  tracked INTEGER NOT NULL DEFAULT 0,remaining INTEGER NOT NULL DEFAULT 0 CHECK(remaining>=0),revision INTEGER NOT NULL DEFAULT 0,

@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS catalog_inventorybucket (
+ in_stock_override BOOLEAN,
  id bigserial PRIMARY KEY,tenant_id bigint NOT NULL REFERENCES tenancy_tenant(id),item_id bigint NOT NULL REFERENCES catalog_menuitem(id),
  bucket_key varchar(120) NOT NULL,slot_id bigint REFERENCES catalog_slot(id),on_date date,
  tracked boolean NOT NULL DEFAULT false,remaining bigint NOT NULL DEFAULT 0 CHECK(remaining>=0),revision bigint NOT NULL DEFAULT 0,

@@ -8,7 +8,7 @@ final class Inventory {
     public function __construct(private Store $store){self::ensure($store->db);}
     public static function ensure(Database $db):void {
         self::$ready??=new \WeakMap();if(isset(self::$ready[$db]))return;
-        $db->transaction(function()use($db){if(!$db->isSqlite())$db->one("SELECT pg_advisory_xact_lock(hashtext('annam-inventory-v1'))");$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/inventory-'.($db->isSqlite()?'sqlite':'postgres').'.sql'));});self::$ready[$db]=true;
+        $db->transaction(function()use($db){if(!$db->isSqlite())$db->one("SELECT pg_advisory_xact_lock(hashtext('annam-inventory-v1'))");$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/inventory-'.($db->isSqlite()?'sqlite':'postgres').'.sql'));if($db->isSqlite()){if(!in_array('in_stock_override',array_column($db->rows('PRAGMA table_info(catalog_inventorybucket)'),'name'),true))$db->rows('ALTER TABLE catalog_inventorybucket ADD COLUMN in_stock_override BOOLEAN');}else $db->rows('ALTER TABLE catalog_inventorybucket ADD COLUMN IF NOT EXISTS in_stock_override boolean');});self::$ready[$db]=true;
     }
     private static function key(int $id,?string $date,?int $slot):string{return $date&&$slot?'m:'.$date.':'.$slot.':'.$id:'p:'.$id;}
     public function state(array $item,?string $date=null,?int $slot=null):array {
@@ -19,9 +19,16 @@ final class Inventory {
     public function decorate(array $items,?string $date=null,?int $slot=null):array {
         if(!$items)return $items;$ids=array_column($items,'id');$params=[$this->store->id(),...$ids];$where='slot_id IS NULL';if($date&&$slot){$where.=' OR (slot_id=? AND on_date=?)';array_push($params,$slot,$date);}
         $rows=$this->store->db->rows('SELECT * FROM catalog_inventorybucket WHERE tenant_id=? AND item_id IN ('.implode(',',array_fill(0,count($ids),'?')).') AND ('.$where.')',$params);$map=[];foreach($rows as $row)$map[$row['bucket_key']]=$row;
-        foreach($items as &$item){$key=$item['fulfilment']==='courier'?self::key((int)$item['id'],null,null):($date&&$slot?self::key((int)$item['id'],$date,$slot):'');$row=$map[$key]??[];$item['quantity_tracked']=(bool)($row['tracked']??false);$item['stock_quantity']=(int)($row['remaining']??0);$item['stock_revision']=(int)($row['revision']??0);}unset($item);return $items;
+        foreach($items as &$item){$key=$item['fulfilment']==='courier'?self::key((int)$item['id'],null,null):($date&&$slot?self::key((int)$item['id'],$date,$slot):'');$row=$map[$key]??[];$item['base_in_stock']??=$item['in_stock'];$item['in_stock']=$row['in_stock_override']??$item['base_in_stock'];$item['quantity_tracked']=(bool)($row['tracked']??false);$item['stock_quantity']=(int)($row['remaining']??0);$item['stock_revision']=(int)($row['revision']??0);}unset($item);return $items;
     }
     public static function check(array $item,int $quantity):void {if(!empty($item['quantity_tracked'])&&$quantity>(int)$item['stock_quantity'])throw new HttpError(422,'Not enough stock for '.$item['name'].'. Available: '.$item['stock_quantity'].'.');}
+    public function setMealStock(int $id,string $date,int $slot,bool $enabled):void {
+        $date=Store::date($date);$item=$this->store->item($id);$this->store->slot($slot);
+        if($date<date('Y-m-d')||$item['fulfilment']!=='scheduled')throw new HttpError(422,'Choose a meal and today or a future date for stock.');
+        $this->store->db->transaction(function()use($id,$date,$slot,$enabled){$this->store->lock();
+            $this->store->db->rows('INSERT INTO catalog_inventorybucket(tenant_id,item_id,bucket_key,slot_id,on_date,tracked,remaining,revision,in_stock_override) VALUES(?,?,?,?,?,FALSE,0,1,?) ON CONFLICT(tenant_id,bucket_key) DO UPDATE SET in_stock_override=excluded.in_stock_override,revision=catalog_inventorybucket.revision+1',[$this->store->id(),$id,self::key($id,$date,$slot),$slot,$date,$enabled]);
+        });
+    }
     public function configure(int $id,?string $date,?int $slot,bool $tracked,mixed $quantity,string $mode,int $revision):void {
         $item=$this->store->item($id);if(!in_array($mode,['set','add'],true))throw new HttpError(422,'Choose set quantity or add stock.');
         if($item['fulfilment']==='scheduled'){$date=Store::date($date??'');if($date<date('Y-m-d'))throw new HttpError(422,'Past meal quantities cannot be edited.');$this->store->slot($slot??0);}else{$date=null;$slot=null;}
@@ -46,17 +53,18 @@ final class Inventory {
             $this->store->lock();$this->store->row('orders_order',$orderId);
             if(!$this->store->db->one('INSERT INTO orders_inventoryclaim(tenant_id,order_id) VALUES(?,?) ON CONFLICT(tenant_id,order_id) DO NOTHING RETURNING id',[$this->store->id(),$orderId]))return;
             foreach($quote['lines'] as $line){
-                $item=$this->store->item((int)$line['item_id']);$quantity=(int)$line['quantity'];if(!$item['active']||!$item['in_stock'])throw new HttpError(409,'An item is no longer in stock.');$date=null;$slot=null;$schedule=null;
+                $item=$this->store->item((int)$line['item_id']);$quantity=(int)$line['quantity'];if(!$item['active'])throw new HttpError(409,'An item is no longer in stock.');$date=null;$slot=null;$schedule=null;
                 if($item['fulfilment']==='scheduled'){
                     $date=$quote['date']??date('Y-m-d');$meal=$line['meal_key']??'unclassified';$slot=$this->store->db->one('SELECT id FROM catalog_slot WHERE tenant_id=? AND key=?',[$this->store->id(),$meal]);
-                    if(!$slot){$tracked=$this->store->db->one('SELECT id FROM catalog_inventorybucket WHERE tenant_id=? AND item_id=? AND on_date=? AND tracked',[$this->store->id(),$item['id'],$date]);if($tracked)throw new HttpError(422,'Choose the meal and delivery date for '.$item['name'].'.');}
+                    if(!$slot){$tracked=$this->store->db->one('SELECT id FROM catalog_inventorybucket WHERE tenant_id=? AND item_id=? AND on_date=? AND (tracked OR in_stock_override IS NOT NULL)',[$this->store->id(),$item['id'],$date]);if($tracked)throw new HttpError(422,'Choose the meal and delivery date for '.$item['name'].'.');}
                     else{
                         $entry=$this->store->effectiveMenuRows($date,(int)$slot['id'])[(int)$item['id']]??null;
+                        if($entry)$entry=$this->decorate([$entry],$date,(int)$slot['id'])[0];
                         if($channel==='web'&&(!$entry||!$entry['active']||!$entry['in_stock']||!$entry['available']))throw new HttpError(409,'A dish is no longer available. Review your cart.');
                         if($entry&&($channel==='web'||$entry['qty_limit']!==null))$schedule=$this->store->inventorySchedule($date,(int)$slot['id'],$entry);
                     }
                 }
-                $bucket=$this->state($item,$date,$slot?(int)$slot['id']:null);$bucketId=!empty($bucket['tracked'])?(int)$bucket['id']:null;
+                $bucket=$this->state($item,$date,$slot?(int)$slot['id']:null);if(!($bucket['in_stock_override']??$item['in_stock']))throw new HttpError(409,'An item is no longer in stock for this meal.');$bucketId=!empty($bucket['tracked'])?(int)$bucket['id']:null;
                 if(!$bucketId&&!$schedule)continue;$key=$bucketId?'bucket:'.$bucketId:'schedule:'.$schedule;
                 // Creation retries return the original order before reaching here. Aggregate
                 // duplicate lines into the same ledger entry without losing their quantity.

@@ -21,6 +21,14 @@ final class Application {
         $path=parse_url($_SERVER['REQUEST_URI']??'/',PHP_URL_PATH)?:'/';
         $management=str_starts_with($path,'/manage/');$billing=str_starts_with($path,'/billing/');
         $recovery=$management?'/manage/login/':($billing?'/billing/login/':(str_starts_with($path,'/checkout')?'/checkout/':'/'));
+        if($expired&&($management||$billing)){
+            $prefix=$billing?'/billing/':'/manage/';$target=$_GET['next']??$_POST['return_url']??$prefix;
+            if(!is_string($target)||!str_starts_with($target,$prefix)||str_contains($target,'\\'))$target=$prefix;
+            $recovery=$prefix.'login/?'.http_build_query(['next'=>$target]);
+            if($path===$prefix.'login/'){header('Cache-Control: private, no-store');header('Location: '.$recovery,true,303);return;}
+            header('Cache-Control: private, no-store');require ANNAM_ROOT.'/views/staff-session-expired.php';return;
+        }
+        if($management||$billing){header('Cache-Control: private, no-store');$recovery=$management?'/manage/':'/billing/';require ANNAM_ROOT.'/views/staff-session-expired.php';return;}
         $logo=ANNAM_ROOT.'/resources/public-files/brand/annam-bill-logo.png';
         $logoData=is_readable($logo)?'data:image/png;base64,'.base64_encode(file_get_contents($logo)):'';
         header('Content-Type: text/html; charset=utf-8');header('Cache-Control: private, no-store');
@@ -39,6 +47,7 @@ final class Application {
         Security::start();
         $this->db = new Database();
         $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        if(str_starts_with($path,'/manage/')||str_starts_with($path,'/billing/'))header('Cache-Control: private, no-store');
         $method = $_SERVER['REQUEST_METHOD'];
         // Accept the management entry addresses customers type without a slash.
         if ($method === 'GET' && in_array($path, ['/manage', '/manage/login', '/billing', '/billing/login'], true)) {
@@ -61,13 +70,13 @@ final class Application {
         if ($path === '/manage/login/') {
             $error = '';
             if ($method === 'POST') {
-                if (Security::login($this->db, $this->store, (string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''))) redirect('/manage/');
+                if (Security::login($this->db, $this->store, (string)($_POST['username'] ?? ''), (string)($_POST['password'] ?? ''))) {$next=(string)($_POST['next']??$_GET['next']??'/manage/');redirect(str_starts_with($next,'/manage/')&&Content::link($next)?$next:'/manage/');}
                 $error = 'The username or password is incorrect, or this account has no store access.';
             }
             $this->render('login', compact('error'), false); return;
         }
         if (str_starts_with($path, '/manage/')) {
-            if (!$this->user) redirect('/manage/login/');
+            if (!$this->user) redirect('/manage/login/?next='.rawurlencode($_SERVER['REQUEST_URI']));
             $this->admin($path, $method); return;
         }
         if($workflow->publicRoute($path,$method))return;

@@ -24,7 +24,7 @@ final class Cart {
     public static function add(Store $store,array $input):void {
         $id=filter_var($input['item_id']??'',FILTER_VALIDATE_INT);$quantity=filter_var($input['quantity']??'1',FILTER_VALIDATE_INT);
         if(!$id||!$quantity||$quantity<1||$quantity>99)throw new HttpError(422,'Choose a quantity between 1 and 99.');
-        $item=$store->item($id);Inventory::check($item,$quantity);if(!$item['active']||!($item['in_stock']??true))throw new HttpError(422,'This item is unavailable.');
+        $item=$store->item($id);Inventory::check($item,$quantity);if(!$item['active']||($item['fulfilment']==='courier'&&!($item['in_stock']??true)))throw new HttpError(422,'This item is unavailable.');
         if(!($store->config['features']['website_ordering']??true))throw new HttpError(422,'Website ordering is closed.');
         if($item['fulfilment']==='courier'&&!($store->config['features']['snacks_courier']??false))throw new HttpError(422,'Shop ordering is closed.');
         $slot=$item['fulfilment']==='scheduled'?$store->slot((int)($input['slot_id']??0)):null;
@@ -55,7 +55,7 @@ final class Cart {
         $cart??=$_SESSION['cart']??['lines'=>[]];$lines=[];$subtotal=0;$keys=[];
         foreach($cart['lines'] as $key=>$quantity){
             if(!is_int($quantity)||$quantity<1||$quantity>99)throw new HttpError(422,'Invalid cart quantity.');
-            $id=self::itemId($key);$item=$store->item($id);Inventory::check($item,$quantity);if(!$item['active']||!($item['in_stock']??true))throw new HttpError(422,'A cart item is no longer available. Remove it before proceeding.');
+            $id=self::itemId($key);$item=$store->item($id);Inventory::check($item,$quantity);if(!$item['active']||($item['fulfilment']==='courier'&&!($item['in_stock']??true)))throw new HttpError(422,'A cart item is no longer available. Remove it before proceeding.');
             $meal=$cart['line_slots'][$key]??($item['fulfilment']==='courier'?'snacks':$store->slot((int)$cart['slot_id'])['key']);
             if($cart['kind']==='courier'&&$item['fulfilment']!=='courier')throw new HttpError(422,'Invalid shop cart.');
             $price=$item['price'];if($item['fulfilment']==='scheduled'){$slot=$store->db->one('SELECT id FROM catalog_slot WHERE tenant_id=? AND key=?',[$store->id(),$meal])??throw new HttpError(422,'Choose a valid meal.');$price=self::scheduledItem($store,$id,$cart['date'],(int)$slot['id'],$quantity)['effective_price'];}
