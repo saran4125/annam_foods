@@ -100,7 +100,9 @@ def receipt_details(invoice):
         [('bank_name','Bank'),('account_holder','Account holder'),('account_number','Account number'),('ifsc','IFSC code'),('swift_code','SWIFT code')]
         if bank.get(key) or seller.get(key)]
     document_title = {'bill':'INVOICE','tax_invoice':'TAX INVOICE','bill_of_supply':'BILL OF SUPPLY','credit_note':'CREDIT NOTE'}.get(invoice.kind,'INVOICE')
-    return {**invoice_payment(invoice), 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
+    settlement=invoice_payment(invoice)
+    header_cod=invoice.payment_mode == PaymentMode.COD and not settlement['payment_received'] and not settlement['payment_refunded'] and invoice.kind != 'credit_note'
+    return {**settlement, 'header_cod':header_cod, 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
             'address_lines': address_lines, 'document_title':document_title, 'product_lines':product_lines,
             'items_subtotal':items_subtotal, 'delivery_amount':delivery_amount, 'delivery_line':delivery_line, 'bank_rows':bank_rows,
             'collection': address.get('fulfilment') == 'Collection',

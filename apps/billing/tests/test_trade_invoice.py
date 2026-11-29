@@ -26,6 +26,8 @@ def test_three_product_cod_download_is_one_a4_page_with_logo_columns_and_matchin
         assert len(reader.pages)==1
         page=reader.pages[0];text=page.extract_text()
         for value in ('INVOICE','Quantity','Unit price','549.98','40.00','589.98','Cash on delivery','Amount due','no signature is required'):assert value in text
+        assert text.count('Cash on delivery')==1 and 'payment pending' not in text
+        assert html.count('Cash on delivery')==1 and 'af-header-badge' in html and 'payment pending' not in html
         assert page.images and abs(float(page.mediabox.width)-595.28)<1
         assert len(details['product_lines'])==3 and details['items_subtotal']==Decimal('549.98') and details['delivery_amount']==40
         assert '<th scope="col">Quantity</th>' in html and 'Same as shipping address' in html

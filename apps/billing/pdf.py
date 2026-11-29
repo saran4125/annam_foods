@@ -81,7 +81,13 @@ def invoice_pdf(invoice):
     if bill['tagline']:seller_block.append(para(bill['tagline'],size=8))
     meta=[para('Invoice No: '+invoice.number,bold=True,size=8,align=TA_RIGHT),para('Invoice date: '+timezone.localtime(invoice.issued_at).strftime('%d-%m-%Y'),size=8,align=TA_RIGHT)]
     if bill['is_credit'] and invoice.original_id:meta.append(para('Original bill: '+invoice.original.number,size=8,align=TA_RIGHT))
-    header=table([[seller_block,para(bill['document_title'],bold=True,size=12,align=TA_CENTER),meta]],[width*.40,width*.24,width*.36]);header.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.6,colors.grey)]))
+    heading=[para(bill['document_title'],bold=True,size=12,align=TA_CENTER)]
+    if bill['header_cod']:
+        badge_text=Paragraph('Cash on delivery',ParagraphStyle('cod-badge',parent=normal,fontName='AnnamReceiptBold',fontSize=9,leading=12,alignment=TA_CENTER,textColor=colors.HexColor('#146936')))
+        badge=Table([[badge_text]],colWidths=[width*.24-12],cornerRadii=[8,8,8,8])
+        badge.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#e5f2e9')),('TEXTCOLOR',(0,0),(-1,-1),colors.HexColor('#146936')),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]))
+        heading += [Spacer(1,6),badge]
+    header=table([[seller_block,heading,meta]],[width*.40,width*.24,width*.36]);header.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.6,colors.grey)]))
     shipping=[para('Collection details' if bill['collection'] else 'Shipping address',bold=True),para(buyer.get('name'),bold=True,size=12),para(buyer.get('phone'))]
     if bill['collection']:shipping.append(para('Collection'))
     if bill['address_lines']:shipping.append(para(', '.join(bill['address_lines']),bold=True,size=10))
@@ -113,10 +119,11 @@ def invoice_pdf(invoice):
     total_rows.append([para(total_label,bold=True,size=11),para(money(invoice.total),bold=True,size=13,align=TA_RIGHT)])
     total_table=table(total_rows,[width*.48*.56-6,width*.48*.44-6]);total_table.setStyle(TableStyle([('LINEABOVE',(0,len(total_rows)-1),(-1,-1),.5,colors.grey),('RIGHTPADDING',(-1,0),(-1,-1),0)]))
     bottom=[Spacer(1,6),table([[para('In words: '+invoice.amount_words,size=8),total_table]],[width*.52,width*.48])]
-    status='Credit note issued' if bill['is_credit'] else 'Payment refunded' if bill['payment_refunded'] else 'Payment received' if bill['payment_received'] else 'Cash on delivery — payment pending' if bill['cash_on_delivery'] else 'UNPAID — payment not received'
+    status='Credit note issued' if bill['is_credit'] else 'Payment refunded' if bill['payment_refunded'] else 'Payment received' if bill['payment_received'] else 'Cash on delivery' if bill['cash_on_delivery'] else 'UNPAID — payment not received'
     payment=[]
-    if not bill['is_credit']:payment.append(para('Mode of payment: '+bill['payment_label'],bold=True,size=11))
-    payment.append(para(status,bold=True,size=10))
+    if not bill['header_cod']:
+        if not bill['is_credit']:payment.append(para('Mode of payment: '+bill['payment_label'],bold=True,size=11))
+        payment.append(para(status,bold=True,size=10))
     if bill['issued_unpaid'] and not bill['payment_received'] and not bill['payment_refunded']:payment.append(para('Amount due: '+money(bill['amount_due']),bold=True,size=10))
     if bill['settlement_reference']:payment.append(para(('Reason' if bill['is_credit'] else 'Reference')+': '+bill['settlement_reference'],size=8))
     band=table([[payment]],[width]);band.setStyle(TableStyle([('LINEABOVE',(0,0),(-1,-1),.5,colors.grey),('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]));bottom.append(band)
