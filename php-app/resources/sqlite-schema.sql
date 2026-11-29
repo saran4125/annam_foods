@@ -1094,3 +1094,5 @@ CREATE INDEX IF NOT EXISTS idx_inventory_item ON catalog_inventorybucket(tenant_
 CREATE INDEX IF NOT EXISTS idx_reservation_order ON orders_stockreservation(tenant_id,order_id,released);
 
 CREATE TABLE IF NOT EXISTS orders_inventoryclaim(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER NOT NULL REFERENCES tenancy_tenant(id),order_id INTEGER NOT NULL REFERENCES orders_order(id),UNIQUE(tenant_id,order_id));
+
+CREATE TABLE IF NOT EXISTS content_publicimagebackup(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER NOT NULL REFERENCES tenancy_tenant(id),name VARCHAR(500) NOT NULL,data BLOB NOT NULL,created_at TEXT NOT NULL,UNIQUE(tenant_id,name));

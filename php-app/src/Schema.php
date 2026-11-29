@@ -5,6 +5,7 @@ namespace Annam;
 /** Additive compatibility upgrade for a restored database. No Python is needed. */
 final class Schema {
     public static function ensure(Database $db): void {
+        Media::ensure($db);
         if($db->isSqlite()){$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/sqlite-schema.sql'));if(!in_array('sort_priority',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows('ALTER TABLE catalog_menuitem ADD COLUMN sort_priority INTEGER NOT NULL DEFAULT 0');if(!in_array('display_positions',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows("ALTER TABLE catalog_menuitem ADD COLUMN display_positions TEXT NOT NULL DEFAULT '{}'");Inventory::ensure($db);return;}
         $db->transaction(function()use($db){
             $db->one("SELECT pg_advisory_xact_lock(hashtext('annam-php-parity-v2'))");

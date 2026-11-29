@@ -62,3 +62,12 @@
  .af-receipt-legal{margin-top:6px;padding-top:6px}
  .bill-actions{display:none!important}
 }
+
+/* Prominent packing/collection details, also retained on printed bills. */
+.af-receipt .af-customer-name{font-size:21px;font-weight:800}
+.af-receipt .af-delivery-address,.af-receipt .af-billing-address{font-size:17px;font-weight:700;line-height:1.45}
+.af-receipt .af-item-name{font-size:18px;font-weight:800;line-height:1.35}
+.af-receipt .af-item-quantity{font-size:17px;font-weight:800;color:#241c17}
+.af-receipt .af-receipt-badge{font-size:14px;font-weight:800}
+.af-receipt .af-payment-method{font-size:14px;font-weight:700;color:#241c17}
+@media print{.af-receipt .af-customer-name{font-size:19px}.af-receipt .af-delivery-address,.af-receipt .af-billing-address{font-size:16px}.af-receipt .af-item-name{font-size:17px}.af-receipt .af-item-quantity{font-size:16px}}

@@ -29,10 +29,10 @@ final class InvoicePdf {
         $color=$tone==='paid'?'#176c38':'#885515';$bg=$tone==='paid'?'#e5f3e9':'#fff0d8';
         $html=($logo?'<p align="center"><img src="'.e($logo).'" width="66"></p>':'').'<h2 align="center" style="font-size:17pt;margin:0">'.e($seller['name']).'</h2>';
         if(!empty($seller['tagline']))$html.='<p align="center" style="font-size:7.5pt;color:'.$muted.'">'.e($seller['tagline']).'</p>';
-        $html.='<p align="center"><span style="font-size:8pt;color:'.$color.';background-color:'.$bg.'"><b> '.e($badge).' </b></span></p><table cellpadding="3" width="100%" style="'.$dashed.'border-top:0.5px dashed #cdb79f">';
+        $html.='<p align="center"><span style="font-size:11pt;color:'.$color.';background-color:'.$bg.'"><b> '.e($badge).' </b></span></p><table cellpadding="3" width="100%" style="'.$dashed.'border-top:0.5px dashed #cdb79f">';
         foreach($meta as $label=>$value)$html.='<tr><td width="28%" style="font-size:7.5pt;color:'.$muted.'">'.e($label).'</td><td width="72%" align="right" style="font-size:7.5pt"><b>'.e($value).'</b></td></tr>';
         $html.='</table><br><b style="font-size:7pt;color:'.$muted.'">CUSTOMER &amp; DELIVERY</b><br>'.$customer.'<br><table cellpadding="4" width="100%"><thead><tr><th width="75%" style="'.$dashed.'font-size:7pt;color:'.$muted.'"><b>'.($credit?'CREDITED ITEMS':'YOUR ORDER').'</b></th><th width="25%" align="right" style="'.$dashed.'font-size:7pt;color:'.$muted.'"><b>AMOUNT</b></th></tr></thead><tbody>';
-        foreach($lines as $line)$html.='<tr><td width="75%" style="'.$rule.'"><b>'.e($line['name']).'</b><br><span style="font-size:7.5pt;color:'.$muted.'">'.$line['detail'].'</span></td><td width="25%" align="right" style="'.$rule.'">₹'.e($line['amount']).'</td></tr>';
+        foreach($lines as $line)$html.='<tr><td width="75%" style="'.$rule.'"><b style="font-size:12pt">'.e($line['name']).'</b><br><span style="font-size:7.5pt;color:'.$muted.'">'.$line['detail'].'</span></td><td width="25%" align="right" style="'.$rule.'">₹'.e($line['amount']).'</td></tr>';
         $html.='</tbody></table><br><table cellpadding="3" width="100%">';
         foreach($totals as $label=>$amount)$html.='<tr><td width="75%">'.e($label).'</td><td width="25%" align="right"><b>₹'.e($amount).'</b></td></tr>';
         $html.='</table>';$pdf->writeHTML($html,true,false,true,false,'');
@@ -51,10 +51,10 @@ final class InvoicePdf {
         return $pdf->Output('receipt.pdf','S');
     }
     private static function customer(array $buyer):string {
-        $address=$buyer['delivery_address']??[];$html='<b>'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
+        $address=$buyer['delivery_address']??[];$html='<b style="font-size:14pt">'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
         foreach(['business_name','billing_address','gstin'] as $key)if(!empty($buyer[$key]))$html.='<br>'.nl2br(e($buyer[$key]));
         if(($address['fulfilment']??'')==='Collection')$html.='<br>Collection';
-        $html.='<br>'.e(implode(', ',array_unique(array_filter(array_map(fn($k)=>$address[$k]??'', ['line1','line2','landmark','area','city','state','country','pincode'])))));
+        $html.='<br><b style="font-size:11pt">'.e(implode(', ',array_unique(array_filter(array_map(fn($k)=>$address[$k]??'', ['line1','line2','landmark','area','city','state','country','pincode']))))).'</b>';
         if(!empty($buyer['delivery_date']))$html.='<br>Delivery: '.e(date('j M Y',strtotime($buyer['delivery_date'])));return $html;
     }
     public static function invoice(array $invoice, ?array $payment=null): string {
@@ -64,7 +64,7 @@ final class InvoicePdf {
         $kind=['bill'=>'Bill','tax_invoice'=>'Tax invoice','bill_of_supply'=>'Bill of supply','credit_note'=>'Credit note'][$invoice['kind']]??'Bill';
         $meta=[$kind.' number'=>$invoice['number'],'Issued'=>date('j M Y, g:i A',strtotime($invoice['issued_at'])),'Order / meal'=>($buyer['order_no']??'').(!empty($buyer['slot'])?' · '.$buyer['slot']:'')];
         if($credit&&!empty($payment['original_number']))$meta['Original bill']=$payment['original_number'];$lines=[];
-        foreach($invoice['lines'] as $line){$detail=e($line['quantity'].' × ₹'.$line['unit_price']);if(!empty($line['sac']))$detail.=' · SAC / HSN: '.e($line['sac']);if($regular)$detail.='<br>Taxable: ₹'.e($line['taxable']).' · GST '.e($line['tax_rate']).'%: ₹'.e($line['tax']);if(Money::parse((string)($line['discount']??'0')))$detail.='<br>Discount: ₹'.e($line['discount']);$lines[]=['name'=>$line['description'],'detail'=>$detail,'amount'=>Money::decimal(Money::parse($line['taxable'])+Money::parse($line['tax']))];}
+        foreach($invoice['lines'] as $line){$detail='<b style="font-size:11pt">'.e($line['quantity']).'</b> × ₹'.e($line['unit_price']);if(!empty($line['sac']))$detail.=' · SAC / HSN: '.e($line['sac']);if($regular)$detail.='<br>Taxable: ₹'.e($line['taxable']).' · GST '.e($line['tax_rate']).'%: ₹'.e($line['tax']);if(Money::parse((string)($line['discount']??'0')))$detail.='<br>Discount: ₹'.e($line['discount']);$lines[]=['name'=>$line['description'],'detail'=>$detail,'amount'=>Money::decimal(Money::parse($line['taxable'])+Money::parse($line['tax']))];}
         $totals=[$regular?'Taxable value':'Subtotal'=>$invoice['taxable']];if($regular)foreach(['cgst','sgst','igst'] as $key)$totals[strtoupper($key)]=$invoice[$key];$totals['Round off']=$invoice['round_off'];
         $notes='';if(!$credit&&!$payment['payment_received']&&!$refunded)$notes.='<p><b>Amount due: ₹'.e($payment['amount_due']).($invoice['payment_mode']==='cod'?' — cash on delivery</b></p>':' — payment not received</b></p>');
         if(!$credit)$notes.='<p align="center" style="font-size:7.5pt;color:#807166">Payment: '.e(['manual'=>'Manual payment','cod'=>'Cash on delivery','online'=>'Online payment'][$invoice['payment_mode']]??$invoice['payment_mode']).'</p>';

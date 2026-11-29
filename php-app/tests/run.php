@@ -561,6 +561,18 @@ try {
         $input['areas'][1]['area_name']='Group area B';$input['areas'][0]['id']='99999999';
         try{$resources->saveZoneGroup((int)$rows[0]['id'],$input);throw new RuntimeException('Foreign area ID accepted');}catch(HttpError $e){check($e->status===422,'Wrong foreign ID error');}
     });
+    test('public product photos recover exact bytes from a tenant backup after disk loss',function()use($store,$otherStore){
+        Annam\Media::ensure($store->db);$old=getenv('MEDIA_ROOT');$root=sys_get_temp_dir().'/photo-test-'.bin2hex(random_bytes(5));putenv('MEDIA_ROOT='.$root);mkdir($root.'/menu',0750,true);
+        $relative='menu/recovery.png';$bytes=file_get_contents(ANNAM_ROOT.'/resources/public-files/brand/annam-bill-logo.png');file_put_contents($root.'/'.$relative,$bytes);
+        try{check(Annam\Media::preserve($store,$relative),'Backup not saved');unlink($root.'/'.$relative);check(!Annam\Media::recover($otherStore,$relative),'Other tenant backup leaked');check(Annam\Media::recover($store,$relative),'Backup not recovered');check(file_get_contents($root.'/'.$relative)===$bytes,'Recovered photo differs');}
+        finally{if(is_file($root.'/'.$relative))unlink($root.'/'.$relative);rmdir($root.'/menu');rmdir($root);if($old===false)putenv('MEDIA_ROOT');else putenv('MEDIA_ROOT='.$old);}
+    });
+    test('order lists show invoice numbers and sort primary bills in sequence',function()use($store,$invoice){
+        $reports=new Annam\Reports($store);$r=$reports->orderGroups(['q'=>$invoice['number'],'sort'=>'invoice']);
+        check(count($r['records'])===1&&$r['records'][0]['invoice_number']===$invoice['number'],'Invoice search/display failed');
+        $r=$reports->orderGroups(['sort'=>'invoice']);$seenEmpty=false;$last=null;
+        foreach($r['records'] as $row){if(!$row['invoice_id']){$seenEmpty=true;continue;}check(!$seenEmpty,'Unissued order before issued invoice');$i=$store->db->one('SELECT financial_year,sequence_no FROM billing_invoice WHERE tenant_id=? AND id=?',[$store->id(),$row['invoice_id']]);$value=[$i['financial_year'],(int)$i['sequence_no']];if($last!==null)check($last<=$value,'Invoice sequence incorrect');$last=$value;}
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

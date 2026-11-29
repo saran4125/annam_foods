@@ -120,7 +120,7 @@ final class Resources {
             $values[$field] = $value;
         }
         if (array_key_exists('image', $spec['defaults']) && ($files['image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $values['image'] = self::upload($files['image'], match ($key) { 'categories' => 'categories', 'banners' => 'banners', default => 'menu' });
+            $values['image'] = self::upload($files['image'], match ($key) { 'categories' => 'categories', 'banners' => 'banners', default => 'menu' }, $this->store);
         }
         if(isset($values['weight'])&&strlen($values['weight'])>100)throw new HttpError(422,'Pack size must be at most 100 characters.');
         if ($key === 'pages') $values['updated_at'] = date('c');
@@ -163,16 +163,18 @@ final class Resources {
         // Archive rather than deleting products referenced by old orders or menus.
         $this->store->db->rows('UPDATE ' . $spec['table'] . ' SET ' . $field . '=FALSE WHERE tenant_id=? AND id=?', [$this->store->id(), $id]);
     }
-    public static function upload(array $file, string $folder): string {
+    public static function upload(array $file, string $folder, Store $store): string {
         if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > 5 * 1024 * 1024 || !is_uploaded_file($file['tmp_name'])) throw new HttpError(422, 'Choose an image smaller than 5 MB.');
         $size = getimagesize($file['tmp_name']);
         $extension = $size ? ([IMAGETYPE_JPEG => '.jpg', IMAGETYPE_PNG => '.png', IMAGETYPE_WEBP => '.webp'][$size[2]] ?? null) : null;
         if (!$extension || $size[0] * $size[1] > 25000000) throw new HttpError(422, 'Choose a JPG, PNG or WebP image up to 25 megapixels.');
         $root = getenv('MEDIA_ROOT') ?: 'public/media';
         if (!str_starts_with($root, '/')) $root = ANNAM_ROOT . '/' . $root;
-        $relative = $folder . '/' . bin2hex(random_bytes(20)) . $extension;
-        if (!is_dir($root . '/' . $folder) && !mkdir($root . '/' . $folder, 0750, true)) throw new \RuntimeException('Cannot create media folder.');
+        $relative = $folder . '/' . $store->id() . '/' . bin2hex(random_bytes(20)) . $extension;
+        if (!is_dir(dirname($root . '/' . $relative)) && !mkdir(dirname($root . '/' . $relative), 0750, true)) throw new \RuntimeException('Cannot create media folder.');
         if (!move_uploaded_file($file['tmp_name'], $root . '/' . $relative)) throw new \RuntimeException('Cannot save uploaded image.');
+        try { if(!Media::preserve($store,$relative))throw new \RuntimeException('Cannot preserve uploaded photo.'); }
+        catch(\Throwable $error){unlink($root.'/'.$relative);throw $error;}
         return $relative;
     }
 }

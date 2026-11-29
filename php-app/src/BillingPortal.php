@@ -80,10 +80,10 @@ final class BillingPortal {
         }
         if(preg_match('~^/billing/(manual|web|whatsapp)/$~',$path,$m)){
             $channel=$m[1];$label=self::CHANNELS[$channel];$query=mb_substr(trim((string)($_GET['q']??'')),0,80);$status=(string)($_GET['status']??'');$where=' WHERE o.tenant_id=? AND o.channel=?';$args=[$this->store->id(),$channel];
-            if($query!==''){$where.=' AND (o.order_no ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ? OR (o.address->>\'recipient_name\') ILIKE ?)';array_push($args,'%'.$query.'%','%'.$query.'%','%'.$query.'%','%'.$query.'%');}
+            if($query!==''){$where.=' AND (o.order_no ILIKE ? OR inv.number ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ? OR (o.address->>\'recipient_name\') ILIKE ?)';array_push($args,'%'.$query.'%','%'.$query.'%','%'.$query.'%','%'.$query.'%','%'.$query.'%');}
             if($status==='paid')$where.=" AND o.payment_status='paid'";elseif($status==='unpaid')$where.=" AND o.payment_status<>'paid'";
-            $from=' FROM orders_order o JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id'.$where;$total=(int)$this->store->db->one('SELECT COUNT(*) AS n'.$from,$args)['n'];$pages=max(1,(int)ceil($total/25));$page=max(1,min($pages,(int)($_GET['page']??1)));
-            $records=$this->store->db->rows('SELECT o.*,c.name AS customer_name,c.phone AS customer_phone'.$from.' ORDER BY o.placed_at DESC,o.id DESC LIMIT 25 OFFSET '.(($page-1)*25),$args);foreach($records as &$r){$r=Store::json($r,['address']);$r['invoice']=$billing->forOrder((int)$r['id']);}unset($r);
+            $from=' FROM orders_order o JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id LEFT JOIN billing_invoice inv ON inv.order_id=o.id AND inv.tenant_id=o.tenant_id AND inv.kind<>\'credit_note\''.$where;$total=(int)$this->store->db->one('SELECT COUNT(*) AS n'.$from,$args)['n'];$pages=max(1,(int)ceil($total/25));$page=max(1,min($pages,(int)($_GET['page']??1)));
+            $records=$this->store->db->rows('SELECT o.*,c.name AS customer_name,c.phone AS customer_phone'.$from.' ORDER BY '.Reports::invoiceSort((string)($_GET['sort']??'recent')).' LIMIT 25 OFFSET '.(($page-1)*25),$args);foreach($records as &$r){$r=Store::json($r,['address']);$r['invoice']=$billing->forOrder((int)$r['id']);}unset($r);
             $this->view('billing-orders',compact('channel','label','query','status','records','page','pages','total'));return;
         }
         throw new HttpError(404,'Billing page not found.');

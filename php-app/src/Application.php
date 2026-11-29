@@ -60,7 +60,7 @@ final class Application {
         if($path==='/readyz'){$pulse=$this->db->one("SELECT updated_at>CURRENT_TIMESTAMP-INTERVAL '5 minutes' AS fresh FROM operations_workerpulse WHERE tenant_id=? AND name='php-cron'",[$this->store->id()]);$ok=is_writable(Media::root())&&(getenv('REQUIRE_CRON')!=='1'||($pulse['fresh']??false));http_response_code($ok?200:503);header('Content-Type: application/json');echo json_encode(['status'=>$ok?'ready':'not_ready']);return;}
         $this->user = Security::user($this->db, $this->store);
         if(preg_match('~^/platform/assets/'.preg_quote($this->store->tenant['slug'],'~').'/([a-f0-9-]{36})/$~D',$path,$asset)){Media::asset($this->store,$asset[1],$this->user!==null);return;}
-        if(str_starts_with($path,'/media/')){Media::serve(substr($path,7));return;}
+        if(str_starts_with($path,'/media/')){Media::serve(substr($path,7),$this->store);return;}
         if (!in_array($method, ['GET', 'POST'], true)) throw new HttpError(405, 'Method not allowed.');
         $workflow=new Workflow($this->store,$this->user,fn($view,$data=[],$admin=false)=>$this->render($view,$data,$admin));
         if($workflow->callbacks($path,$method))return;
@@ -95,7 +95,7 @@ final class Application {
         if ($path === '/') {
             $slots = $this->store->slots(); $date = date('Y-m-d'); $menus = [];
             foreach ($slots as $slot) $menus[] = ['slot' => $slot, 'items' => $this->store->publishedMenu($date, (int)$slot['id'])];
-            $products=array_values(array_filter($this->store->items('courier'),fn($i)=>$i['active']&&($i['in_stock']??true)&&(!$i['quantity_tracked']||$i['stock_quantity']>0)));usort($products,fn($a,$b)=>[!in_array('featured',json_decode($a['tags'],true),true),DisplayOrder::position($a,'shop'),-$a['sort_priority'],$a['name'],$a['id']]<=>[!in_array('featured',json_decode($b['tags'],true),true),DisplayOrder::position($b,'shop'),-$b['sort_priority'],$b['name'],$b['id']]);$products=array_slice($products,0,12);
+            $products=array_values(array_filter($this->store->items('courier'),fn($i)=>$i['active']));usort($products,fn($a,$b)=>[!in_array('featured',json_decode($a['tags'],true),true),DisplayOrder::position($a,'shop'),-$a['sort_priority'],$a['name'],$a['id']]<=>[!in_array('featured',json_decode($b['tags'],true),true),DisplayOrder::position($b,'shop'),-$b['sort_priority'],$b['name'],$b['id']]);$products=array_slice($products,0,12);
             $banners = $this->db->rows('SELECT * FROM content_banner WHERE tenant_id=? AND active ORDER BY sort,id LIMIT 12', [$this->store->id()]);
             $this->render('home', compact('menus', 'products', 'banners', 'date')); return;
         }
@@ -110,11 +110,11 @@ final class Application {
                 $category = $this->db->one('SELECT * FROM catalog_menucategory WHERE tenant_id=? AND slug=? AND active', [$this->store->id(), $match[1]]) ?? throw new HttpError(404, 'Category not found.');
             }
             $query = trim((string)($_GET['q'] ?? ''));
-            $result=$this->store->pageItems('courier',$query,$category&&$category['slug']!=='shop'?(int)$category['id']:null,(int)($_GET['page']??1),36,['active'=>true,'in_stock'=>true],'',(string)($_GET['sort']??'featured'));$products=$result['records'];$total=$result['total'];$page=$result['page'];$this->render('shop',compact('products','category','query','total','page')); return;
+            $result=$this->store->pageItems('courier',$query,$category&&$category['slug']!=='shop'?(int)$category['id']:null,(int)($_GET['page']??1),36,['active'=>true],'',(string)($_GET['sort']??'featured'));$products=$result['records'];$total=$result['total'];$page=$result['page'];$this->render('shop',compact('products','category','query','total','page')); return;
         }
         if (preg_match('~^/item/(\d+)/$~', $path, $match)) {
             $item = $this->store->item((int)$match[1]);
-            if (!$item['active']||!($item['in_stock']??true)) throw new HttpError(404, 'Item not available.');
+            if (!$item['active']) throw new HttpError(404, 'Item not available.');
             $this->render('item', compact('item')); return;
         }
         if ($path === '/cart/') {

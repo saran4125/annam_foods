@@ -18,7 +18,7 @@
     <?php if($buyer['name']??''):?><p class="af-customer-name"><?= e($buyer['name']) ?></p><?php endif;?>
     <?php if($buyer['phone']??''):?><p><?= e($buyer['phone']) ?></p><?php endif;?>
     <?php if($buyer['business_name']??''):?><p><?= e($buyer['business_name']) ?></p><?php endif;?>
-    <?php if($buyer['billing_address']??''):?><p><?= nl2br(e($buyer['billing_address'])) ?></p><?php endif;?>
+    <?php if($buyer['billing_address']??''):?><p class="af-billing-address"><?= nl2br(e($buyer['billing_address'])) ?></p><?php endif;?>
     <?php if($buyer['gstin']??''):?><p>GSTIN: <?= e($buyer['gstin']) ?></p><?php endif;?>
     <?php if($bill['collection']):?><p class="af-fulfilment">Collection</p><?php endif;?><?php if($bill['address_lines']):?><p class="af-delivery-address"><?= e(implode(', ',$bill['address_lines'])) ?></p><?php endif;?>
     <?php if($bill['delivery_date']):?><p class="af-delivery-date"><?= $bill['collection']?'Collection':'Delivery' ?>: <?= e(date('j M Y',strtotime($bill['delivery_date']))) ?></p><?php endif;?>
@@ -27,7 +27,7 @@
     <caption class="af-visually-hidden"><?= e($kind) ?> item details</caption>
     <thead><tr><th scope="col"><?= $bill['is_credit']?'Credited items':'Your order' ?></th><th scope="col">Amount</th></tr></thead>
     <tbody><?php foreach($bill['lines'] as $line):?>
-      <tr><td><strong><?= e($line['description']) ?></strong><span class="af-item-detail"><?= $bill['is_credit']?'Original order: ':'' ?><?= e($line['quantity']) ?> × <?= e(ReceiptPresentation::amount($line['unit_price'])) ?><?php if($line['sac']??''):?><span class="af-item-sac"> · SAC / HSN: <?= e($line['sac']) ?></span><?php endif;?></span>
+      <tr><td><strong class="af-item-name"><?= e($line['description']) ?></strong><span class="af-item-detail"><?= $bill['is_credit']?'Original order: ':'' ?><strong class="af-item-quantity"><?= e($line['quantity']) ?></strong> × <?= e(ReceiptPresentation::amount($line['unit_price'])) ?><?php if($line['sac']??''):?><span class="af-item-sac"> · SAC / HSN: <?= e($line['sac']) ?></span><?php endif;?></span>
         <?php if($line['discount_amount']):?><span class="af-item-detail">Discount: <?= e(ReceiptPresentation::amount(Money::decimal($line['discount_amount']))) ?></span><?php endif;?>
         <?php if($bill['tax_registered']):?><span class="af-item-detail">Taxable: <?= e(ReceiptPresentation::amount($line['taxable'])) ?> · GST <?= e($line['tax_rate']) ?>%: <?= e(ReceiptPresentation::amount($line['tax'])) ?></span><?php endif;?>
       </td><td><?= e(ReceiptPresentation::amount($line['amount'])) ?></td></tr>
@@ -44,7 +44,7 @@
   <?php if(!$bill['is_credit']):?><p class="af-receipt-notice"><?= !empty($buyer['courier_deferred'])?'Courier charges are not included in this food bill. They are confirmed and payable separately after dispatch.':'Delivery fees shown above are included in the total '.($bill['payment_received']?'paid':'payable').'.' ?></p><?php endif;?>
   <p class="af-receipt-words"><?= e($invoice['amount_words']) ?></p>
   <div class="af-receipt-payment">
-    <?php if(!$bill['is_credit']):?><p>Payment: <?= e($bill['payment_label']) ?></p><?php endif;?>
+    <?php if(!$bill['is_credit']):?><p class="af-payment-method">Payment: <?= e($bill['payment_label']) ?></p><?php endif;?>
     <?php if($bill['settlement_reference']):?><p><?= $bill['is_credit']?'Reason':'Reference' ?>: <?= e($bill['settlement_reference']) ?></p><?php endif;?>
   </div>
   <?php if(($seller['gst_mode']??'')==='composition'):?><p class="af-receipt-notice">Composition taxable person, not eligible to collect tax on supplies.</p><?php endif;?>

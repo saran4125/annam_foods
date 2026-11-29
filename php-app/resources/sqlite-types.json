@@ -611,5 +611,12 @@
     "id": "INTEGER",
     "tenant_id": "INTEGER",
     "order_id": "INTEGER"
+  },
+  "content_publicimagebackup": {
+    "id": "INTEGER",
+    "tenant_id": "INTEGER",
+    "name": "TEXT",
+    "data": "BLOB",
+    "created_at": "TIMESTAMP"
   }
 }

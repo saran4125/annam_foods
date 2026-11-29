@@ -1,3 +1,33 @@
+# Bill readability, invoice lists, stock and photo recovery — 29 November 2026
+
+Customer name/address, product description, quantity and payment state are larger
+and bold in printed/browser bills and downloaded PDFs. Management orders now
+show primary invoice numbers and open/print links. Management and billing lists
+support invoice search and numerical sequence sorting, with unissued orders last.
+Credit notes stay separate; issued numbers and financial snapshots never change.
+
+Active zero-stock shop items remain visible with Out of stock labels and no Add
+control. Positive restocks restore ordering when other availability rules allow.
+Meals retain their independent date/meal stock. Checkout and staff billing still
+reject insufficient stock atomically.
+
+New public uploads have immutable tenant paths and database recovery copies.
+Startup preserves referenced older public files and restores missing backups;
+public requests can restore the exact same photo after a media-disk loss.
+Python retains the same guarantee in its existing database backup model.
+Older images already lost without a backup/original still need re-uploading.
+
+Hosting limitation: render.yaml is a free PHP preview with BOTH SQLite and media
+under /tmp/annam-php-preview. Replacing that container resets both. Image backups
+cannot survive loss of the database itself. Persistent storage must be configured
+before treating the PHP preview as a durable store. No paid plan was enabled.
+
+Validation: 718 Python main tests, 546 PHP-branch Python tests and 99 native PHP
+tests on each of SQLite/PostgreSQL; fresh disposable PHP preview boot; local browser checks for invoice sorting/print/PDF sizes, zero-to-positive
+stock and actual staff uploads recovered after deleting their media files.
+
+---
+
 # One pincode, multiple area rows — 29 November 2026
 
 Delivery-area creation now accepts one pincode and multiple named area rows with

@@ -41,11 +41,17 @@ final class Reports {
         $counts=$this->store->db->rows($cte.'SELECT meal_group,COUNT(*) AS n FROM grouped GROUP BY meal_group ORDER BY meal_group',[$this->store->id()]);$groups=['breakfast'=>0,'lunch'=>0,'dinner'=>0,'snacks'=>0];foreach($counts as $r)$groups[$r['meal_group']]=(int)$r['n'];
         $where=' WHERE o.tenant_id=?';$args=[$this->store->id(),$this->store->id()];
         foreach(['meal_group'=>'g.meal_group','status'=>'o.status','channel'=>'o.channel'] as $key=>$column)if(!empty($input[$key])&&$input[$key]!=='all'){$where.=' AND '.$column.'=?';$args[]=mb_substr((string)$input[$key],0,100);}
-        if($q=mb_substr(trim((string)($input['q']??'')),0,100)){$where.=' AND (o.order_no ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($args,'%'.$q.'%','%'.$q.'%','%'.$q.'%');}
-        $from=' FROM grouped g JOIN orders_order o ON o.id=g.id JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id'.$where;$total=(int)$this->store->db->one($cte.'SELECT COUNT(*) AS n'.$from,$args)['n'];$page=max(1,min((int)($input['page']??1),max(1,(int)ceil($total/50))));
-        $records=$this->store->db->rows($cte."SELECT o.*,EXISTS(SELECT 1 FROM payments_paymentintent p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.id AND p.mode='test') AS test_payment,c.name AS customer_name,c.phone AS customer_phone,g.meal_group".$from.' ORDER BY o.placed_at DESC,o.id DESC LIMIT 50 OFFSET '.(($page-1)*50),$args);
+        if($q=mb_substr(trim((string)($input['q']??'')),0,100)){$where.=' AND (o.order_no ILIKE ? OR inv.number ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($args,'%'.$q.'%','%'.$q.'%','%'.$q.'%','%'.$q.'%');}
+        $from=' FROM grouped g JOIN orders_order o ON o.id=g.id JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id LEFT JOIN billing_invoice inv ON inv.order_id=o.id AND inv.tenant_id=o.tenant_id AND inv.kind<>\'credit_note\''.$where;$total=(int)$this->store->db->one($cte.'SELECT COUNT(*) AS n'.$from,$args)['n'];$page=max(1,min((int)($input['page']??1),max(1,(int)ceil($total/50))));
+        $sort=self::invoiceSort((string)($input['sort']??'recent'));
+        $records=$this->store->db->rows($cte."SELECT o.*,inv.id AS invoice_id,inv.number AS invoice_number,EXISTS(SELECT 1 FROM payments_paymentintent p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.id AND p.mode='test') AS test_payment,c.name AS customer_name,c.phone AS customer_phone,g.meal_group".$from.' ORDER BY '.$sort.' LIMIT 50 OFFSET '.(($page-1)*50),$args);
         foreach($records as &$row)$row['meal_label']=implode(' + ',array_map('ucfirst',explode('+',$row['meal_group'])));unset($row);
         return compact('records','groups','total','page');
+    }
+    public static function invoiceSort(string $sort): string {
+        if(!in_array($sort,['invoice','-invoice'],true))return 'o.placed_at DESC,o.id DESC';
+        $direction=$sort==='invoice'?'ASC':'DESC';
+        return 'CASE WHEN inv.id IS NULL THEN 1 ELSE 0 END, inv.financial_year '.$direction.',inv.sequence_no '.$direction.',o.id';
     }
     public static function csv(array $report):void {
         header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="annam-order-report.csv"');$file=fopen('php://output','wb');fwrite($file,"\xEF\xBB\xBF");fputcsv($file,['Start (inclusive)',$report['start'],'End (exclusive)',$report['end']]);fputcsv($file,['Food category','Product ID','Product','Catalog category','Quantity','Items amount (INR)','Order count']);

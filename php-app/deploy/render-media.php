@@ -23,4 +23,5 @@ foreach(['brand','catalog','categories','menu','site'] as $folder){
 // This preserves non-empty owner uploads and the existing financial/customer data.
 $pdo=new PDO(getenv('DATABASE_DSN'),null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $result=Annam\PublicMedia::apply($pdo,$root);
+Annam\Media::restore($store);
 echo json_encode(['public_images_restored'=>$copied]+$result,JSON_THROW_ON_ERROR).PHP_EOL;
