@@ -5,10 +5,11 @@
 {% block content %}{% include "owner/_courier_charge.html" %}{% payment_summary order as online %}{% if online %}{% include 'payments/_staff_payment.html' %}{% endif %}
 <section class="o-card">
 <h2>Payment &amp; bill</h2>
-{% if invoice %}<a class="o-btn" href="{% url 'owner:bill' invoice.pk %}">View / print bill {{ invoice.number }}</a>
+{% if online or order.payment_mode == 'online' %}<p>Payment is verified through Razorpay. The invoice is issued automatically after successful payment.</p>{% endif %}
+{% if invoice %}<a class="o-btn" href="{% url 'owner:bill' invoice.pk %}">View / print bill {{ invoice.number }}</a> <a class="o-btn o-btn-primary" href="{% url 'owner:bill' invoice.pk %}?download=1">Download invoice PDF</a>
 {% elif online.intent.mode == 'test' %}<p>Test payments do not generate real bills.</p>{% elif order.payment_status == 'paid' %}
 <form method="post" action="{% url 'owner:order_bill' order.pk %}">{% csrf_token %}<button class="o-btn o-btn-primary">Generate bill</button></form>
-{% elif online %}<p>Online payments are verified through Razorpay and cannot be marked paid manually.</p>{% elif order.payment_status != 'refunded' and order.status != 'cancelled' %}
+{% elif online or order.payment_mode == 'online' %}{% if order.payment_status != 'refunded' and order.status != 'cancelled' %}<p>Awaiting verified online payment.</p>{% endif %}<p>Online payments are verified through Razorpay and cannot be marked paid manually.</p>{% elif order.payment_status != 'refunded' and order.status != 'cancelled' %}
 <p>Confirm only after receiving the full payment of ₹{{ order.total|money }}. For COD, confirm after collecting cash.</p>
 <form method="post" action="{% url 'owner:order_payment' order.pk %}">{% csrf_token %}
 <label class="o-check"><input type="checkbox" name="confirmed" value="yes" required><span class="o-switch-ui" aria-hidden="true"><i></i></span><span class="o-toggle-copy"><b>Full payment received</b></span>{% include "owner/_toggle_state.html" %}</label>
@@ -35,7 +36,7 @@
     <p><b>{{ order.buyer_name|default:"Customer" }}</b><br><a href="tel:{{ order.buyer_phone }}">{{ order.buyer_phone }}</a></p>
     <p class="o-muted">{% for k, v in order.address.items %}{% if v %}{{ v }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</p>
     <p>{% if order.slot %}{{ order.meal_label }} on {{ order.delivery_date|date:"l, j M" }}{% else %}Shop order (shipped){% endif %} · {{ order.get_payment_mode_display }} · {{ order.get_payment_status_display }}</p>
-    {% if next_steps %}
+    {% if next_steps and order.channel != 'manual' %}
     <form method="post" class="o-status-form">{% csrf_token %}
       <p class="o-muted">Move this order to:</p>
       <div class="o-btn-row">
