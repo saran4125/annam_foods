@@ -1,3 +1,21 @@
+# One pincode, multiple area rows — 29 November 2026
+
+Delivery-area creation now accepts one pincode and multiple named area rows with
+individual fees, minimum orders, meal coverage and delivering switches. Add or
+remove unsaved rows with the form controls; saved areas can be disabled. Editing
+any existing area opens all areas for that pincode and retains their IDs.
+
+A single transaction validates/saves the whole submission. Duplicate area names,
+invalid fees and IDs outside the current tenant/pincode are rejected. Existing
+checkout area selection and pricing use the same saved records; no migration or
+historical order changes are required.
+
+Validation: Python 715 tests; PHP branch Python 546 tests; native SQLite and
+PostgreSQL 97 behavioural tests each. Browser checks in both versions at 390,
+768 and 1440 pixels cover add/remove, multi-fee save and grouped editing.
+
+---
+
 # Categorized sales reports — 29 November 2026
 
 Selected-period reports now show total matching orders, item quantities, unique

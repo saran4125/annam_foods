@@ -45,6 +45,47 @@ final class Resources {
         });
         return $this->saveRecord($key,$id,$input,$files);
     }
+    public function zoneAreas(?int $id): array {
+        if (!$id) return [];
+        $record = $this->get('zones', $id);
+        return $this->store->db->rows('SELECT * FROM delivery_deliveryzone WHERE tenant_id=? AND pincode=? ORDER BY area_name,id', [$this->store->id(), $record['pincode']]);
+    }
+    public function saveZoneGroup(?int $id, array $input): void {
+        $this->store->db->transaction(function() use ($id, $input) {
+            $this->store->lock();
+            $pincode = $input['pincode'] ?? '';
+            if (!is_string($pincode) || !preg_match('/^[1-9][0-9]{5}$/D', $pincode)) throw new HttpError(422, 'Enter a six-digit pincode.');
+            $areas = $input['areas'] ?? null;
+            if (!is_array($areas) || count($areas)<1 || count($areas)>100) throw new HttpError(422, 'Add between 1 and 100 areas.');
+            $allowed = array_column($this->zoneAreas($id), null, 'id');
+            $names=[]; $ids=[];
+            foreach ($areas as $area) {
+                if (!is_array($area)) throw new HttpError(422, 'Invalid area row.');
+                $name=$area['area_name']??'';
+                if (!is_string($name) || trim($name)==='' || mb_strlen(trim($name))>120) throw new HttpError(422, 'Enter an area name up to 120 characters.');
+                $name=mb_strtolower(trim($name));
+                if (isset($names[$name])) throw new HttpError(422, 'Use a different name for each area.');
+                $names[$name]=true;
+                $rowId=$area['id']??'';
+                if (!is_scalar($rowId) || ($rowId!=='' && (!ctype_digit((string)$rowId) || !isset($allowed[(int)$rowId]) || isset($ids[(int)$rowId])))) throw new HttpError(422, 'This area does not belong to this pincode. Reload and try again.');
+                if ($rowId!=='') $ids[(int)$rowId]=true;
+                foreach (['delivery_fee','min_order'] as $field) {
+                    if (!isset($area[$field]) || !is_scalar($area[$field])) throw new HttpError(422, 'Enter a valid charge and minimum order.');
+                    try { $amount=Money::parse((string)$area[$field]); } catch (\InvalidArgumentException $error) { throw new HttpError(422, 'Enter a valid non-negative charge and minimum order.'); }
+                    if ($amount<0 || $amount>($field==='delivery_fee'?9999999:99999999)) throw new HttpError(422, 'Enter an amount within the permitted range.');
+                }
+            }
+            foreach ($this->store->db->rows('SELECT id,area_name FROM delivery_deliveryzone WHERE tenant_id=? AND pincode=?',[$this->store->id(),$pincode]) as $row) {
+                if (!isset($ids[(int)$row['id']]) && isset($names[mb_strtolower(trim($row['area_name']))])) throw new HttpError(422, 'An area with this name already exists for this pincode. Edit its existing entry.');
+            }
+            try {
+                foreach ($areas as $area) { if(empty($area['slot_keys']))$area['slot_keys']=['breakfast','lunch','dinner','snacks']; $this->saveRecord('zones', !empty($area['id'])?(int)$area['id']:null, ['pincode'=>$pincode]+$area); }
+            } catch (\PDOException $error) {
+                if (in_array((string)$error->getCode(), ['23505','23000'], true)) throw new HttpError(422, 'An area with this name already exists. Check the names and save again.');
+                throw $error;
+            }
+        });
+    }
     private function saveRecord(string $key, ?int $id, array $input, array $files = []): int {
         if($key==='slots'&&in_array(strtolower(trim((string)($input['key']??''))),['snack','snacks'],true))throw new HttpError(422,'Snacks are shop products, not a meal time.');
         $spec = self::definition($key);

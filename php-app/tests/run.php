@@ -540,6 +540,27 @@ try {
         check($g['breakfast']['orders']===1&&$g['breakfast']['quantity']===3&&$g['breakfast']['amount']==='40.00','Breakfast count not distinct');
         check($g['lunch']['orders']===1&&$g['breakfast']['basis_points']===4000&&$g['dinner']['quantity']===0,'Chart or zero category incorrect');
     });
+    test('one pincode saves multiple area charges atomically and keeps checkout area IDs',function()use($store,$resources){
+        $pin='689987';$input=['pincode'=>$pin,'areas'=>[
+            ['area_name'=>'Group area A','delivery_fee'=>'10','min_order'=>'0','active'=>1],
+            ['area_name'=>'Group area B','delivery_fee'=>'20','min_order'=>'50','active'=>1,'slot_keys'=>['breakfast']]
+        ]];
+        $resources->saveZoneGroup(null,$input);
+        $rows=$store->db->rows('SELECT * FROM delivery_deliveryzone WHERE tenant_id=? AND pincode=? ORDER BY area_name',[$store->id(),$pin]);
+        check(count($rows)===2&&Money::parse($rows[1]['delivery_fee'])===2000,'Area fees not saved');
+        foreach($rows as $i=>$row)$input['areas'][$i]['id']=$row['id'];
+        $input['areas'][0]['delivery_fee']='35';$input['areas'][]=['area_name'=>'Group area C','delivery_fee'=>'30','min_order'=>'0','active'=>1];
+        $resources->saveZoneGroup((int)$rows[0]['id'],$input);
+        check(count($resources->zoneAreas((int)$rows[1]['id']))===3,'Group edit did not load siblings');
+        check(Money::parse($resources->get('zones',(int)$rows[0]['id'])['delivery_fee'])===3500,'Area ID or fee changed incorrectly');
+        $input['areas'][0]['delivery_fee']='80';$input['areas'][1]['delivery_fee']='-5';
+        try{$resources->saveZoneGroup((int)$rows[0]['id'],$input);throw new RuntimeException('Negative charge accepted');}catch(HttpError $e){check($e->status===422,'Wrong error');}
+        check(Money::parse($resources->get('zones',(int)$rows[0]['id'])['delivery_fee'])===3500,'Partial group saved');
+        $input['areas'][1]['delivery_fee']='20';$input['areas'][1]['area_name']=' group area a ';
+        try{$resources->saveZoneGroup((int)$rows[0]['id'],$input);throw new RuntimeException('Duplicate accepted');}catch(HttpError $e){check($e->status===422,'Wrong duplicate error');}
+        $input['areas'][1]['area_name']='Group area B';$input['areas'][0]['id']='99999999';
+        try{$resources->saveZoneGroup((int)$rows[0]['id'],$input);throw new RuntimeException('Foreign area ID accepted');}catch(HttpError $e){check($e->status===422,'Wrong foreign ID error');}
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }
