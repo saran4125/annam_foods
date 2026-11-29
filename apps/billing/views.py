@@ -174,6 +174,16 @@ def _issue(request, order, *, allow_unpaid=False):
 @staff_required
 @require_POST
 def order_bill(request, pk):
+    if request.POST.get('action') == 'generate_cod_invoice':
+        from .services import issue_cod_invoice
+        order=get_object_or_404(Order.objects, pk=pk)
+        try:
+            invoice=issue_cod_invoice(order,actor=f'owner:{request.user.username}')
+        except (ValueError,ValidationError) as exc:
+            messages.error(request,str(exc))
+        else:
+            messages.success(request,f'Invoice {invoice.number} is ready.')
+        return redirect('billing:order',pk=pk)
     return _issue(request, get_object_or_404(Order.objects, pk=pk), allow_unpaid=request.POST.get('issue_unpaid') == 'yes')
 
 

@@ -83,3 +83,5 @@
   .billing-ui .o-top-actions:empty{display:none}
   .billing-ui .o-top-actions .o-btn{width:100%}
 }
+
+.b-payment-collection{margin-top:20px;padding:14px 16px;border:1px solid #e5d8ca;border-radius:12px}.b-payment-collection summary{cursor:pointer;font-weight:700}.b-payment-collection[open] summary{margin-bottom:12px}.b-payment-collection .o-input{margin:10px 0}

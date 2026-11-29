@@ -202,8 +202,13 @@ def issue_bill(order, *, gst_details=None, force=False, allow_unpaid=False):
 
         raw_total = taxable_total + cgst_total + sgst_total + igst_total
         payable = raw_total.quantize(RUPEE, rounding=ROUND_HALF_UP) if profile.round_total else raw_total
+        # Legacy orders have no pricing snapshot. If their exact line/fee sum
+        # already equals the agreed total, a later rounding preference must not
+        # turn e.g. 589.98 into 590.00 when the invoice is finally issued.
+        if not order.pricing and raw_total == Decimal(order.total):
+            payable = raw_total
         if payable != Decimal(order.total):
-            raise ValueError("Bill total does not match the paid order. Check tax, rounding and order totals before issuing.")
+            raise ValueError("Bill total does not match the saved order. Check tax, rounding and order totals before issuing.")
         round_off = (payable - raw_total).quantize(CENT)
         fy, seq, number = allocate_number(order.tenant, day=timezone.localdate())
         buyer_data['payment_status_at_issue'] = 'unpaid' if unpaid else 'paid'
@@ -352,6 +357,17 @@ def collect_on_delivery(order, *, actor):
         OrderEvent.objects.create(order=order, from_status=order.status, to_status=order.status,
                                  actor=actor[:60], note='Payment not received. Collect on delivery; confirm actual receipt separately.')
     return order
+
+
+@transaction.atomic
+def issue_cod_invoice(order, *, actor):
+    """Choose COD and issue one unpaid invoice in one retry-safe transaction."""
+    order = Order.objects.select_for_update().get(pk=order.pk)
+    existing = order.invoices.exclude(kind=InvoiceKind.CREDIT_NOTE).first()
+    if existing:
+        return existing
+    order = collect_on_delivery(order, actor=actor)
+    return issue_bill(order, allow_unpaid=True)
 
 
 @transaction.atomic
