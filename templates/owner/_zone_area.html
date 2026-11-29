@@ -1,0 +1,10 @@
+<section class="zone-row" data-zone-row>
+<div class="zone-row-head"><h3 data-zone-number>Area</h3>{% if not area.instance.pk %}<button class="o-btn" type="button" data-zone-remove>Remove area</button>{% endif %}</div>
+{% for field in area.hidden_fields %}{{ field }}{% for error in field.errors %}<p class="o-error">{{ error }}</p>{% endfor %}{% endfor %}
+{{ area.non_field_errors }}
+<div class="o-grid-form">
+{% for field in area.visible_fields %}
+{% if field.name == 'slot_keys' %}<fieldset class="o-field o-field-wide"><legend>{{ field.label }}</legend><div class="o-daypicker">{% for cb in field %}<label class="o-choice-toggle">{{ cb.tag }}<span class="o-switch-ui" aria-hidden="true"><i></i></span><span class="o-choice-label">{{ cb.choice_label }}</span></label>{% endfor %}</div><small>{{ field.help_text }}</small>{{ field.errors }}</fieldset>
+{% else %}{% include 'owner/_field.html' with f=field %}{% endif %}
+{% endfor %}
+</div></section>

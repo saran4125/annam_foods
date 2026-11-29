@@ -1,0 +1,15 @@
+{% extends 'owner/base.html' %}{% load storefront_extras %}
+{% block title %}{% if obj %}Edit delivery pincode{% else %}Add delivery pincode{% endif %}{% endblock %}
+{% block heading %}<a class="o-crumb" href="{% url 'owner:list' 'zones' %}">← Delivery areas</a><h1>{% if obj %}Edit delivery pincode{% else %}New delivery pincode{% endif %}</h1>{% endblock %}
+{% block content %}<link rel="stylesheet" href="{% static_v 'css/zone-areas.css' %}">
+<form method="post" class="o-card o-form" data-zone-editor novalidate>{% csrf_token %}
+<p class="zone-intro">Enter the pincode once. Add each area below with its own delivery charge. Customers select their area at checkout.</p>
+{{ pincode_form.non_field_errors }}<div class="zone-pincode">{% include 'owner/_field.html' with f=pincode_form.pincode %}</div>
+{{ areas.management_form }}{{ areas.non_form_errors }}
+<div class="zone-rows" data-zone-rows>{% for area in areas %}{% include 'owner/_zone_area.html' %}{% endfor %}</div>
+<button type="button" class="o-btn" data-zone-add>+ Add area</button>
+<p>To stop delivery to a saved area, turn off Delivering in that row.</p>
+<template>{% include 'owner/_zone_area.html' with area=areas.empty_form %}</template>
+<div class="o-form-bar"><a class="o-btn" href="{% url 'owner:list' 'zones' %}">Cancel</a>{% if not obj %}<button class="o-btn" name="save_add" type="submit">Save and add another pincode</button>{% endif %}<button class="o-btn o-btn-primary" type="submit">Save pincode &amp; areas</button></div>
+</form>{% endblock %}
+{% block scripts %}<script src="{% static_v 'js/zone-areas.js' %}" defer></script><script>document.querySelector('[name="areas-TOTAL_FORMS"]')?.setAttribute('data-zone-total','');</script>{% endblock %}

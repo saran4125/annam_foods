@@ -388,6 +388,8 @@ def resource_list(request, key, *, category=None):
 
 @owner_required
 def resource_edit(request, key, pk=None, *, category=None):
+    if key == "zones":
+        return _zone_group_edit(request, pk)
     res = _resource(key)
     obj = get_object_or_404(res.model, pk=pk, **({'pk__in':category_items(category).values('pk')} if category else {})) if pk else None
     return_url = _safe_next(request, reverse("owner:category_items",args=[category.pk]) if category else reverse("owner:list", args=[key]))
@@ -768,3 +770,30 @@ def quantity(request, pk):
             messages.success(request,'Quantity saved. Orders reduce it once; cancellations restore reserved units once.')
             return redirect(back)
     return render(request,'owner/quantity.html',{'item':item,'form':form,'slots':slots,'slot':slot,'on_date':on_date,'return_url':back})
+
+
+def _zone_group_edit(request, pk=None):
+    from django.db import IntegrityError
+    from apps.delivery.services import save_pincode_areas
+    obj = get_object_or_404(DeliveryZone, pk=pk) if pk else None
+    queryset = DeliveryZone.objects.filter(pincode=obj.pincode) if obj else DeliveryZone.objects.none()
+    existing_ids = set(queryset.values_list('pk', flat=True))
+    pincode_form = forms.ZonePincodeForm(request.POST if request.method == 'POST' else None,
+        initial={'pincode': obj.pincode if obj else ''})
+    areas = forms.ZoneAreas(request.POST if request.method == 'POST' else None,
+        queryset=queryset, prefix='areas')
+    if request.method == 'POST':
+        valid_pin = pincode_form.is_valid()
+        valid_areas = areas.is_valid()
+        if valid_pin and valid_areas:
+            try:
+                save_pincode_areas(pincode_form.cleaned_data['pincode'],
+                    [f.cleaned_data for f in areas if f.cleaned_data], existing_ids=existing_ids)
+            except ValidationError as exc:
+                pincode_form.add_error(None, exc)
+            except IntegrityError:
+                pincode_form.add_error(None, "An area with this name already exists. Check the names and save again.")
+            else:
+                messages.success(request, 'Saved pincode and all its delivery areas.')
+                return redirect(reverse('owner:new', args=['zones']) if 'save_add' in request.POST else reverse('owner:list', args=['zones']))
+    return render(request, 'owner/zone_group.html', {'pincode_form':pincode_form, 'areas':areas, 'obj':obj})

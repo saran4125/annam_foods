@@ -326,6 +326,33 @@ class ZoneForm(StyledForm):
         return pincode
 
 
+class ZonePincodeForm(forms.Form):
+    pincode = forms.RegexField(r"^[1-9][0-9]{5}$", max_length=6,
+        error_messages={"invalid": "Enter a 6-digit pincode."},
+        widget=forms.TextInput(attrs={"class": "o-input", "inputmode": "numeric"}))
+
+
+class ZoneAreaForm(ZoneForm):
+    class Meta(ZoneForm.Meta):
+        fields = ["area_name", "delivery_fee", "min_order", "slot_keys", "active"]
+
+    def clean_delivery_fee(self):
+        value = self.cleaned_data["delivery_fee"]
+        if value < 0:
+            raise ValidationError("Delivery charge cannot be negative.")
+        return value
+
+    def clean_min_order(self):
+        value = self.cleaned_data["min_order"]
+        if value < 0:
+            raise ValidationError("Minimum order cannot be negative.")
+        return value
+
+
+ZoneAreas = forms.modelformset_factory(DeliveryZone, form=ZoneAreaForm,
+    extra=0, min_num=1, validate_min=True, max_num=100, validate_max=True)
+
+
 class SettingsForm(forms.Form):
     """Store identity and the home page hero. Stored on TenantConfig."""
 
