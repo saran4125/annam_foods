@@ -1,7 +1,7 @@
 """Atomic stock shared by website checkout and manual billing."""
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 from apps.tenancy.models import Tenant
 from apps.tenancy.context import get_current_tenant
@@ -19,6 +19,8 @@ def state(item, on_date=None, slot=None):
 
 def decorate(item, on_date=None, slot=None):
     bucket = state(item, on_date, slot)
+    if not hasattr(item,'base_in_stock'):item.base_in_stock=item.in_stock
+    item.in_stock=bucket.in_stock_override if bucket and bucket.in_stock_override is not None else item.base_in_stock
     item.quantity_tracked = bool(bucket and bucket.tracked)
     item.stock_quantity = bucket.remaining if bucket else 0
     return item
@@ -69,12 +71,14 @@ def reserve(order):
     totals = {}
     for line in order.items:
         item = MenuItem.objects.get(pk=line['item_id'])
-        if not item.active or not item.in_stock: raise OrderError('An item is no longer in stock.')
+        if not item.active: raise OrderError('An item is no longer in stock.')
         slot = Slot.objects.filter(key=line.get('meal_key')).first() if item.fulfilment == 'scheduled' else None
         on_date = order.delivery_date or timezone.localdate()
+        decorate(item,on_date,slot)
+        if not item.in_stock:raise OrderError("An item is no longer in stock.")
         bucket = state(item, on_date, slot)
         schedule = None
-        if item.fulfilment == 'scheduled' and not slot and InventoryBucket.objects.filter(item=item, on_date=on_date, tracked=True).exists():
+        if item.fulfilment == 'scheduled' and not slot and InventoryBucket.objects.filter(item=item, on_date=on_date).filter(Q(tracked=True)|Q(in_stock_override__isnull=False)).exists():
             raise OrderError('Choose the meal and delivery date for ' + item.name + '.')
         if slot:
             row = effective_menu_rows(on_date, slot).get(item.pk)
@@ -107,3 +111,16 @@ def release(order):
             MenuSchedule.objects.filter(pk=row.schedule_id).update(qty_sold=F('qty_sold')-row.quantity)
         row.released = True
         row.save(update_fields=['released'])
+
+
+@transaction.atomic
+def set_meal_stock(item, *, on_date, slot, in_stock):
+    tenant=get_current_tenant()
+    if item.tenant_id!=tenant.pk or slot.tenant_id!=tenant.pk or item.fulfilment!='scheduled' or on_date<timezone.localdate():
+        raise ValidationError('Choose a meal and today or a future date for stock.')
+    Tenant.objects.select_for_update().get(pk=tenant.pk)
+    row,created=InventoryBucket.objects.get_or_create(item=item,bucket_key=bucket_key(item,on_date,slot),defaults={'slot':slot,'on_date':on_date})
+    row.in_stock_override=bool(in_stock)
+    row.revision+=0 if created else 1
+    row.save(update_fields=['in_stock_override','revision'])
+    return row

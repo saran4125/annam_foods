@@ -306,6 +306,12 @@ def resource_list(request, key, *, category=None):
         for f in res.search:
             cond |= Q(**{f"{f}__icontains": query})
         qs = qs.filter(cond)
+    if key=='dishes' and menu and menu['slot'] and menu['on_date']:
+        from django.db.models import OuterRef,Subquery,F,BooleanField
+        from django.db.models.functions import Coalesce
+        from apps.catalog.models import InventoryBucket
+        stocks=InventoryBucket.objects.filter(item_id=OuterRef('pk'),slot=menu['slot'],on_date=menu['on_date'])
+        qs=qs.annotate(effective_stock=Coalesce(Subquery(stocks.values('in_stock_override')[:1]),F('in_stock'),output_field=BooleanField()))
     active_filters, filter_ui = {}, []
     for param, (label, choices, lookup) in res.filters.items():
         if category is not None and param == "category":
@@ -315,7 +321,8 @@ def resource_list(request, key, *, category=None):
         value = request.GET.get(param, "")
         opts = [(c.pk, c.name) for c in menu_ui["categories"]] if menu and param == "category" else choices()
         if value and str(value) in {str(v) for v, _ in opts}:
-            qs = qs.filter(**{lookup: (value == "1") if lookup in ("active", "in_stock") else value})
+            actual_lookup="effective_stock" if lookup=="in_stock" and key=="dishes" and menu and menu["slot"] and menu["on_date"] else lookup
+            qs = qs.filter(**{actual_lookup: (value == "1") if lookup in ("active", "in_stock") else value})
             active_filters[param] = value
         filter_ui.append({"param": param, "label": label, "options": opts, "value": value})
     if key == "dishes":
@@ -355,6 +362,8 @@ def resource_list(request, key, *, category=None):
         from apps.catalog.inventory import decorate
         for row in rows:
             decorate(row['obj'], menu['on_date'] if menu else None, menu['slot'] if menu else None)
+            for cell in row['cells']:
+                if cell['kind']=='stock':cell['value']=row['obj'].in_stock
             params={'next':return_url}
             if menu and menu['slot'] and menu['on_date']: params.update(date=menu['on_date'].isoformat(),meal=menu['slot'].key)
             row['quantity_url']=reverse('owner:quantity',args=[row['obj'].pk])+'?'+urlencode(params)
@@ -706,9 +715,20 @@ def daily_menu(request):
 @require_POST
 def stock_toggle(request, pk):
     item = get_object_or_404(MenuItem, pk=pk)
-    item.in_stock = not item.in_stock
-    item.save(update_fields=['in_stock'])
-    messages.success(request, f'“{item}” is now ' + ('in stock.' if item.in_stock else 'out of stock.'))
+    if item.fulfilment=='scheduled':
+        from .menu_services import menu_selection
+        from apps.catalog.inventory import set_meal_stock,decorate
+        selected=menu_selection({'type':'scheduled','meal':request.POST.get('menu_meal',''),'date':request.POST.get('menu_date','all')})
+        if not selected['slot'] or not selected['on_date'] or selected['on_date']<timezone.localdate():
+            messages.error(request,'Choose a meal and today or a future date in Dishes & products to change its stock.')
+        else:
+            decorate(item,selected['on_date'],selected['slot'])
+            set_meal_stock(item,on_date=selected['on_date'],slot=selected['slot'],in_stock=not item.in_stock)
+            messages.success(request,'Stock updated for this meal and date only.')
+    else:
+        item.in_stock = not item.in_stock
+        item.save(update_fields=['in_stock'])
+        messages.success(request, f'“{item}” stock updated.')
     return redirect(_safe_next(request, reverse('owner:list', args=['dishes'])))
 
 

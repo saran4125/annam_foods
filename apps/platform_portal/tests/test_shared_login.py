@@ -58,6 +58,7 @@ def test_multi_kitchen_account_using_local_login_does_not_get_a_picker(client,ow
 
 def test_local_kitchen_login_remains_csrf_protected_and_not_cached(owner,kitchens):
     strict=Client(enforce_csrf_checks=True)
-    assert strict.post('/manage/login/',credentials(),HTTP_HOST=HOST).status_code==403
+    assert strict.post('/manage/login/',credentials(),HTTP_HOST=HOST).status_code==303
+    assert '_auth_user_id' not in strict.session
     page=strict.get('/manage/login/',HTTP_HOST=HOST)
     assert 'no-store' in page['Cache-Control']

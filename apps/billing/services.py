@@ -382,7 +382,7 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
         meal = request_line[2] if len(request_line)>2 else ''
         if not isinstance(quantity,int) or not 1<=quantity<=999:
             raise ValueError('Quantities must be between 1 and 999.')
-        item = MenuItem.objects.filter(pk=item_id,active=True,in_stock=True).first()
+        item = MenuItem.objects.filter(pk=item_id,active=True).first()
         if item is None:
             raise ValueError('An item is unavailable. Reload the form and choose active items.')
         from apps.catalog.library import meal_keys
@@ -397,6 +397,10 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
             raise ValueError('Choose a valid food category.')
         if zone and meal=='unclassified' and assigned:
             raise ValueError('Choose the food category for each meal before selecting delivery.')
+        from apps.catalog.inventory import decorate
+        from apps.catalog.models import Slot
+        decorate(item,delivery_date or timezone.localdate(),Slot.objects.filter(key=meal).first() if item.fulfilment=='scheduled' else None)
+        if not item.in_stock:raise ValueError('An item is unavailable for this meal and date.')
         key=(item_id,meal);quantities[key]=quantities.get(key,0)+quantity;categories[key]=item
     if not quantities or len(quantities)>50 or any(q>999 for q in quantities.values()):
         raise ValueError('Choose 1 to 50 items, with at most 999 of each.')
@@ -469,11 +473,11 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
 
 def staff_catalog():
     """Group active catalog choices by their configured meal schedules, not names."""
-    from django.db.models import Prefetch
+    from django.db.models import Prefetch, Q
     from apps.catalog.models import MenuSchedule
     schedules = MenuSchedule.objects.filter(available=True, slot__active=True).select_related("slot")
     result = []
-    for item in MenuItem.objects.filter(active=True,in_stock=True).select_related("category").prefetch_related(
+    for item in MenuItem.objects.filter(active=True).filter(Q(fulfilment="scheduled")|Q(in_stock=True)).select_related("category").prefetch_related(
             Prefetch("schedule", queryset=schedules, to_attr="billing_schedules")).order_by("name"):
         from apps.catalog.library import meal_keys
         groups = meal_keys(item) if item.fulfilment == 'scheduled' else ['snacks']

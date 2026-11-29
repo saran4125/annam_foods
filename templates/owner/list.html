@@ -75,7 +75,7 @@
         {% elif c.kind == "time" %}{{ c.value|time:"g:i A" }}
         {% elif c.kind == "bool" %}{% if c.value %}Yes{% else %}<span class="o-muted">No</span>{% endif %}
         {% elif c.kind == "stock" %}
-          <form method="post" action="{{ row.stock_url }}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="o-switch{% if c.value %} is-on{% endif %}" type="submit" role="switch" aria-checked="{% if c.value %}true{% else %}false{% endif %}" aria-label="Stock {{ row.obj }}"><i></i></button></form>
+          <form method="post" action="{{ row.stock_url }}">{% csrf_token %}{% if menu_ui.selection.slot and menu_ui.selection.on_date %}<input type="hidden" name="menu_meal" value="{{ menu_ui.selection.slot.key }}"><input type="hidden" name="menu_date" value="{{ menu_ui.selection.on_date|date:'Y-m-d' }}">{% endif %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="o-switch{% if c.value %} is-on{% endif %}" type="submit" role="switch" aria-checked="{% if c.value %}true{% else %}false{% endif %}" aria-label="Stock {{ row.obj }}"><i></i></button></form>
           {% if not c.value %}<small class="o-sub">Out of stock</small>{% endif %}
         {% elif c.kind == "toggle" %}
           <form method="post" action="{{ row.toggle_url }}">{% csrf_token %}

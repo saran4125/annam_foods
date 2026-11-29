@@ -480,6 +480,19 @@ def csrf_failure(request, reason=""):
     the real reason goes to the log so it can be diagnosed."""
     log.warning("CSRF failure on %s %s from host %s: %s", request.method, request.path,
                 request.get_host(), reason)
+    if request.path.startswith(('/manage/','/billing/')):
+        from urllib.parse import urlencode
+        from django.utils.http import url_has_allowed_host_and_scheme
+        prefix='/billing/' if request.path.startswith('/billing/') else '/manage/'
+        target=request.GET.get('next') or request.POST.get('next') or prefix
+        if not url_has_allowed_host_and_scheme(target,{request.get_host()},require_https=request.is_secure()) or not target.startswith(prefix):target=prefix
+        login_url=prefix+'login/?'+urlencode({'next':target})
+        if request.path==prefix+'login/':
+            messages.error(request,'Your sign-in page expired. Please sign in again.')
+            response=redirect(login_url);response.status_code=303
+        else:response=render(request,'owner/session_expired.html',{'staff_login_url':login_url},status=403)
+        response['Cache-Control']='private, no-store'
+        return response
     if request.path.startswith("/cart/") and request.tenant is not None:
         messages.error(request, "That page was out of date. Please try again.")
         return redirect("storefront:cart")

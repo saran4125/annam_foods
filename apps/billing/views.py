@@ -1,3 +1,4 @@
+from django.views.decorators.cache import never_cache
 from apps.orders.services import OrderError
 """Tenant-scoped staff billing portal, separate from store management."""
 from functools import wraps
@@ -38,6 +39,7 @@ def staff_required(view):
     return wrapper
 
 
+@never_cache
 def login_view(request):
     if getattr(request, "tenant", None) is None:
         raise Http404

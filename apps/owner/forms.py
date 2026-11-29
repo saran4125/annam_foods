@@ -85,6 +85,7 @@ class DishForm(StyledForm):
         self.menu_slot = menu_slot
         self.menu_date = menu_date
         super().__init__(*args, **kwargs)
+        self.original_in_stock = self.instance.in_stock
         self.original_sort = self.instance.sort if self.instance.pk else None
         from apps.catalog.display_order import position
         from apps.catalog.library import meal_keys
@@ -118,7 +119,15 @@ class DishForm(StyledForm):
         self.fields['slot'].widget = forms.HiddenInput()
         self.fields['weekdays'].widget = forms.MultipleHiddenInput()
 
+        if self.instance.fulfilment=="scheduled" and not menu_date:
+            self.fields["in_stock"].disabled=True
+            self.fields["in_stock"].help_text="Choose a meal and date in Dishes & products to change its stock."
         if menu_date:
+            from django.utils import timezone
+            if menu_date < timezone.localdate():self.fields["in_stock"].disabled=True
+            from apps.catalog.inventory import state
+            stock=state(self.instance,menu_date,menu_slot) if self.instance.pk and menu_slot else None
+            if stock and stock.in_stock_override is not None:self.initial["in_stock"]=stock.in_stock_override
             from apps.catalog.models import MenuDay
             plan = MenuDay.objects.filter(slot=menu_slot, on_date=menu_date).first() if menu_slot else None
             self.fields['day_revision'] = forms.IntegerField(min_value=0, initial=plan.revision if plan else 0, widget=forms.HiddenInput)
@@ -163,8 +172,12 @@ class DishForm(StyledForm):
         if self.cleaned_data.get("featured"):
             tags.append("featured")
         item.tags = tags
+        if self.menu_date and item.fulfilment=="scheduled":item.in_stock=self.original_in_stock
         item.save()
         self._sync_schedule(item)
+        if self.menu_date and self.menu_slot and item.fulfilment=="scheduled" and not self.fields["in_stock"].disabled:
+            from apps.catalog.inventory import set_meal_stock
+            set_meal_stock(item,on_date=self.menu_date,slot=self.menu_slot,in_stock=self.cleaned_data["in_stock"])
         from apps.catalog.display_order import move
         move(item,self.cleaned_data["sort"],group=self.display_group,previous_sort=self.original_sort)
         return item

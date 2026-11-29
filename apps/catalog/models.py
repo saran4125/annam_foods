@@ -203,6 +203,7 @@ class InventoryBucket(TenantOwnedModel):
     bucket_key = models.CharField(max_length=120)
     slot = models.ForeignKey(Slot, null=True, blank=True, on_delete=models.PROTECT)
     on_date = models.DateField(null=True, blank=True)
+    in_stock_override = models.BooleanField(null=True, default=None)
     tracked = models.BooleanField(default=False)
     remaining = models.PositiveIntegerField(default=0)
     revision = models.PositiveIntegerField(default=1)
