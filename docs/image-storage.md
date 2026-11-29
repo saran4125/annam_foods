@@ -38,3 +38,25 @@ Use Render's persistent disk configuration (`render.paid.yaml`) for permanent
 uploads. The free configuration's `/tmp/media` folder is temporary. Imported
 catalog and bundled files can be restored, but arbitrary newly uploaded dish,
 category and banner photos require persistent storage and backups.
+
+## Public upload recovery (29 November 2026)
+
+The default public storage is RecoverableImageStorage. Staff image uploads use
+immutable, tenant-specific paths and retain their bytes in PublicImageBackup.
+When a temporary media file is lost, the public media endpoint restores only the
+current tenant's matching backup. A file already on disk takes precedence.
+Custom PUBLIC_MEDIA_BACKEND settings retain their configured behavior. Private
+bills and draft website images keep their separate storage/access rules.
+
+This protects new uploads; it cannot reconstruct files lost before backups were
+created. Poori.jpg and Ildy_web.jpg have bundled catalogue-original recovery.
+Vadacurry_Web.jpg and Rava_Uppuma_Web.jpg returned 404 on the Python and PHP sites
+and were absent from the available workspace copies. Their original uploads need
+to be provided again; they are not substituted with unrelated food photos.
+
+For existing staff replacements lost before this change, the public endpoint
+can also restore that same product's checksum-verified original catalogue image,
+using its saved retailer/source ID and the matching tenant manifest. It does not
+guess photos from similar names and never overwrites a file that still exists.
+A lost custom replacement may therefore revert to its original catalogue photo.
+Items without a saved catalogue original still require their original upload.

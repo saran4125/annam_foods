@@ -115,3 +115,5 @@ RENDER_SERVICE_ID = os.environ.get("RENDER_SERVICE_ID", "")
 
 # Production is dedicated to Annam; development can exercise scoped model isolation.
 STORE_SLUG = os.environ.get("STORE_SLUG", "").strip().lower()
+
+STORAGES = {"default": {"BACKEND": "apps.content.storage.RecoverableImageStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}

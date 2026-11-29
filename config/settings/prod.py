@@ -71,7 +71,7 @@ PRIVATE_BILLS_ROOT = os.environ.get("PRIVATE_BILLS_ROOT", str(BASE_DIR / "privat
 STATIC_ROOT = os.environ.get("STATIC_ROOT", str(BASE_DIR / "staticfiles"))
 STORAGES = {
     "default": {
-        "BACKEND": os.environ.get("PUBLIC_MEDIA_BACKEND", "django.core.files.storage.FileSystemStorage"),
+        "BACKEND": os.environ.get("PUBLIC_MEDIA_BACKEND", "apps.content.storage.RecoverableImageStorage"),
         "OPTIONS": {"location": MEDIA_ROOT, "base_url": MEDIA_URL},
     },
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},

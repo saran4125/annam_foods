@@ -83,3 +83,13 @@ class StorefrontImage(TenantOwnedModel):
 
     class Meta(TenantOwnedModel.Meta):
         ordering = ['-created_at']
+
+
+class PublicImageBackup(TenantOwnedModel):
+    """Recovery copy of public uploads when an ephemeral media disk is lost."""
+    name = models.CharField(max_length=500)
+    data = models.BinaryField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta(TenantOwnedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=['tenant','name'],name='unique_public_image_backup')]

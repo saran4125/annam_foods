@@ -80,3 +80,24 @@ def apply_originals(tenant):
                 row.save(update_fields=['image'])
                 updated += 1
     return {'verified_files': len(assets), 'updated': updated}
+
+
+def recover_catalog_image(path):
+    """Recover an exact item's verified catalogue original, only when its file is lost."""
+    with_paths=MenuItem.objects.filter(image=path).exclude(retailer_id__isnull=True)
+    source_ids=set(with_paths.values_list('retailer_id',flat=True))
+    if not source_ids:return False
+    match_file=Path(settings.BASE_DIR)/'deploy/annam_public_image_matches.json'
+    if not match_file.is_file():return False
+    assets=verified_assets()
+    from apps.tenancy.context import get_current_tenant
+    payload=json.loads(match_file.read_text())
+    if payload.get('tenant') != get_current_tenant().slug:return False
+    matches=payload.get('matches',[])
+    for match in matches:
+        if match.get('kind')=='product' and match.get('source_id') in source_ids:
+            asset=assets.get(match.get('url'))
+            if asset:
+                write_missing(path,(Path(settings.BASE_DIR)/'media'/asset['path']).read_bytes())
+                return True
+    return False

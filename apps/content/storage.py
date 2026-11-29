@@ -45,3 +45,31 @@ def restore_bundled_media():
                         write_missing(relative, source.read())
                     restored += 1
     return restored
+
+
+class RecoverableImageStorage(FileSystemStorage):
+    """Public image files remain file-backed, with a tenant-scoped recovery copy."""
+    def _save(self, name, content):
+        from pathlib import PurePosixPath
+        from uuid import uuid4
+        from apps.tenancy.context import get_current_tenant
+        from .models import PublicImageBackup
+        tenant=get_current_tenant()
+        path=PurePosixPath(name)
+        if tenant is None or path.parts[0]=='website' or path.suffix.lower() not in {'.jpg','.jpeg','.png','.webp','.gif','.avif','.ico'}:
+            return super()._save(name,content)
+        # A fresh immutable path avoids accidentally reusing another upload's URL.
+        name=f'{path.parts[0]}/{tenant.pk}/{uuid4().hex}{path.suffix.lower()}'
+        content.seek(0)
+        data=content.read(10*1024*1024+1)
+        if len(data)>10*1024*1024:
+            from django.core.exceptions import ValidationError
+            raise ValidationError('Image must be no larger than 10 MB.')
+        content.seek(0)
+        saved=super()._save(name,content)
+        try:
+            PublicImageBackup.objects.create(name=saved,data=data)
+        except Exception:
+            self.delete(saved)
+            raise
+        return saved

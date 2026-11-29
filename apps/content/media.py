@@ -28,6 +28,18 @@ def public_media(request, path):
     try:
         return serve(request, path, document_root=settings.MEDIA_ROOT)
     except Http404:
+        from apps.tenancy.context import get_current_tenant
+        from .models import PublicImageBackup
+        if get_current_tenant() is not None:
+            backup=PublicImageBackup.objects.filter(name=path).first()
+            if backup:
+                from .storage import write_missing
+                write_missing(path,bytes(backup.data))
+                return serve(request,path,document_root=settings.MEDIA_ROOT)
+        if get_current_tenant() is not None:
+            from .public_media import recover_catalog_image
+            if recover_catalog_image(path):
+                return serve(request,path,document_root=settings.MEDIA_ROOT)
         bundled = finders.find("public-media/" + path)
         if not bundled:
             raise
