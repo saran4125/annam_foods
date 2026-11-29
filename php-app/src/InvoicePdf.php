@@ -73,7 +73,7 @@ final class InvoicePdf {
         if(!empty($seller['gstin']))$business.='<br>GSTIN: '.e($seller['gstin']);if($bill['tagline'])$business.='<br><span style="font-size:8pt">'.e($bill['tagline']).'</span>';
         $meta='<b>Invoice No: '.e($invoice['number']).'</b><br>Invoice date: '.e(date('d-m-Y',strtotime($invoice['issued_at'])));
         if($bill['is_credit']&&!empty($invoice['original_id']))$meta.='<br>Original bill: '.e($payment['original_number']??'');
-        $header='<table cellpadding="4" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%" style="font-size:9pt">'.$business.'</td><td width="24%" align="center"><b style="font-size:12pt">'.e($bill['document_title']).'</b></td><td width="36%" align="right" style="font-size:8pt">'.$meta.'</td></tr></table>';
+        $header='<table cellpadding="4" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%" style="font-size:9pt">'.$business.'</td><td width="24%" align="center"><b style="font-size:12pt">'.e($bill['document_title']).'</b>'.($bill['header_cod']?'<br><span style="font-size:9pt;background-color:#e5f2e9;color:#146936"><b> Cash on delivery </b></span>':'').'</td><td width="36%" align="right" style="font-size:8pt">'.$meta.'</td></tr></table>';
         $shipping='<b>'.($bill['collection']?'Collection details':'Shipping address').'</b><br><b style="font-size:12pt">'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
         if($bill['collection'])$shipping.='<br>Collection';if($bill['address_lines'])$shipping.='<br><b style="font-size:10pt">'.e(implode(', ',$bill['address_lines'])).'</b>';
         if($bill['delivery_date'])$shipping.='<br>'.($bill['collection']?'Collection':'Delivery').': '.e(date('d-m-Y',strtotime($bill['delivery_date'])));
@@ -102,9 +102,9 @@ final class InvoicePdf {
         $label=$bill['is_credit']?'Credit total':($bill['payment_refunded']?'Original total':($bill['payment_received']?'Total paid':'Total payable'));
         $totalHtml.='<tr><td width="56%" style="border-top:0.5px solid #888;font-size:11pt"><b>'.e($label).'</b></td><td width="44%" align="right" style="border-top:0.5px solid #888;font-size:13pt"><b>'.e($money($invoice['total'])).'</b></td></tr></table>';
         $bottom='<table nobr="true" width="100%" cellpadding="0"><tr><td><table cellpadding="4" width="100%"><tr><td width="52%" style="font-size:8pt"><b>In words:</b> '.e($invoice['amount_words']).'</td><td width="48%">'.$totalHtml.'</td></tr></table>';
-        $status=$bill['is_credit']?'Credit note issued':($bill['payment_refunded']?'Payment refunded':($bill['payment_received']?'Payment received':($bill['cash_on_delivery']?'Cash on delivery — payment pending':'UNPAID — payment not received')));
-        $text=(!$bill['is_credit']?'<b style="font-size:11pt">Mode of payment: '.e($bill['payment_label']).'</b><br>':'').'<b>'.e($status).'</b>';
-        if($bill['issued_unpaid']&&!$bill['payment_received']&&!$bill['payment_refunded'])$text.='<br><b>Amount due: '.e($money($bill['amount_due'])).'</b>';
+        $status=$bill['is_credit']?'Credit note issued':($bill['payment_refunded']?'Payment refunded':($bill['payment_received']?'Payment received':($bill['cash_on_delivery']?'Cash on delivery':'UNPAID — payment not received')));
+        $text=$bill['header_cod']?'':((!$bill['is_credit']?'<b style="font-size:11pt">Mode of payment: '.e($bill['payment_label']).'</b><br>':'').'<b>'.e($status).'</b>');
+        if($bill['issued_unpaid']&&!$bill['payment_received']&&!$bill['payment_refunded'])$text.=($text!==''?'<br>':'').'<b>Amount due: '.e($money($bill['amount_due'])).'</b>';
         if($bill['settlement_reference'])$text.='<br>'.($bill['is_credit']?'Reason':'Reference').': '.e($bill['settlement_reference']);
         $bottom.='<table cellpadding="5" width="100%" style="border-top:0.5px solid #777;border-bottom:0.5px solid #777"><tr><td>'.$text.'</td></tr></table>';
         if($buyer['courier_deferred']??false)$bottom.='<p style="font-size:8pt">Courier charges are payable separately after dispatch.</p>';

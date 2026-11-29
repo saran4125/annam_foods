@@ -1,3 +1,15 @@
+# Centred cash on delivery header — 29 November 2026
+
+Unpaid COD invoices show Cash on delivery once in a green badge beneath the
+invoice heading. Repeated COD and payment-pending wording below the totals is
+removed in screen, print and native PDFs. Amount due, issued totals and payment
+state remain unchanged; paid, refunded and credit-note labels are preserved.
+
+Validated responsive screen layouts, one-page A4 print and native downloads in
+both implementations, plus the full PostgreSQL suites and native SQLite/PG checks.
+
+---
+
 # A4 invoice matching the printed reference — 29 November 2026
 
 Replaced the receipt-card invoice with a conventional A4 trade invoice: logo and
