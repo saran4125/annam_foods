@@ -25,7 +25,8 @@ def test_three_product_cod_download_is_one_a4_page_with_logo_columns_and_matchin
         details=receipt_details(invoice);html=render_to_string('billing/_invoice_body.html',{'invoice':invoice});reader=PdfReader(BytesIO(invoice_pdf(invoice)))
         assert len(reader.pages)==1
         page=reader.pages[0];text=page.extract_text()
-        for value in ('INVOICE','Quantity','Unit price','549.98','40.00','589.98','Cash on delivery','Amount due','no signature is required'):assert value in text
+        for value in ('INVOICE','Quantity','Unit price','549.98','40.00','589.98','Cash on delivery','Amount due'):assert value in text
+        assert 'no signature is required' not in text and 'af-receipt-footer' not in html
         assert text.count('Cash on delivery')==1 and 'payment pending' not in text
         assert html.count('Cash on delivery')==1 and 'af-header-badge' in html and 'payment pending' not in html
         assert page.images and abs(float(page.mediabox.width)-595.28)<1

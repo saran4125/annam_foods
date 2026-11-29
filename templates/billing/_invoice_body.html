@@ -19,5 +19,5 @@
 {% if bill.bank_rows %}<div class="af-bank-details"><h3>Bank details</h3>{% for label,value in bill.bank_rows %}<p><strong>{{ label }}:</strong> {{ value }}</p>{% endfor %}</div>{% endif %}
 <div class="af-receipt-legal">{% if invoice.seller.fssai_no %}<p>FSSAI: {{ invoice.seller.fssai_no }}</p>{% endif %}{% if invoice.seller.footer %}<p>{{ invoice.seller.footer|linebreaksbr }}</p>{% endif %}</div>
 </section>
-<footer class="af-receipt-footer"><p>This is a computer-generated invoice; no signature is required.</p></footer>
+
 </article>

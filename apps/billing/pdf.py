@@ -134,7 +134,7 @@ def invoice_pdf(invoice):
     if seller.get('footer'):bottom.append(para(seller['footer'],size=8))
     story.append(KeepTogether(bottom))
     def footer(canvas,doc):
-        canvas.saveState();canvas.setStrokeColor(colors.grey);canvas.line(10*mm,16*mm,A4[0]-10*mm,16*mm);canvas.setFont('AnnamReceipt',8);canvas.drawString(10*mm,12*mm,'This is a computer-generated invoice; no signature is required.');canvas.setFont('AnnamReceipt',7);canvas.drawRightString(A4[0]-10*mm,8*mm,f'{invoice.number} · Page {doc.page}');canvas.restoreState()
+        canvas.saveState();canvas.setFont('AnnamReceipt',7);canvas.drawRightString(A4[0]-10*mm,8*mm,f'{invoice.number} · Page {doc.page}');canvas.restoreState()
     stream=BytesIO();SimpleDocTemplate(stream,pagesize=A4,title=bill['document_title']+' '+invoice.number,author=seller.get('name','Annam Foods'),leftMargin=10*mm,rightMargin=10*mm,topMargin=10*mm,bottomMargin=22*mm).build(story,onFirstPage=footer,onLaterPages=footer)
     return stream.getvalue()
 
