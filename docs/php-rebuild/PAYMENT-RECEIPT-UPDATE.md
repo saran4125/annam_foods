@@ -1,3 +1,15 @@
+# Record COD collection against its issued invoice — 29 November 2026
+
+Existing COD invoice collection says Confirm payment received. The order page
+keeps the receipt form alongside the existing invoice until payment is recorded.
+Recording collection reuses the invoice and number without invoking issuance;
+repeat submissions remain idempotent. Invoice download/print links remain visible.
+
+Validated collection in both admin/billing portals, unchanged issued snapshots,
+no additional invoice after repeated confirmation, and online-payment guards.
+
+---
+
 # Order controls by booking and payment type — 29 November 2026
 
 Manual billing orders no longer display the staff status confirmation/cancellation

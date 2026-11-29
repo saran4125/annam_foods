@@ -74,6 +74,7 @@ final class BillingPortal {
                 try{if($action==='payment/'){
                     if(($_POST['action']??'')==='collect_on_delivery'){$orders->collectOnDelivery((int)$order['id'],$actor);$_SESSION['notice']='Payment not received: collect on delivery. Confirm actual collection here later.';redirect('/billing/orders/'.$order['id'].'/');}
                     $orders->confirm((int)$order['id'],$actor,(string)($_POST['reference']??''),($_POST['confirmed']??'')==='yes');
+                    if($billing->forOrder((int)$order['id'])){$_SESSION['notice']='Payment receipt confirmed. Existing invoice retained.';redirect('/billing/orders/'.$order['id'].'/');}
                 }
                 $invoice=$billing->issue((int)$order['id'],($_POST['issue_unpaid']??'')==='yes');redirect('/billing/bills/'.$invoice['id'].'/');}catch(HttpError|\InvalidArgumentException $error){if($error instanceof HttpError&&$error->status!==422)throw $error;$_SESSION['notice_error']=true;$_SESSION['notice']=$error->getMessage().' Any payment already confirmed remains recorded.';redirect('/billing/orders/'.$order['id'].'/');}
             }

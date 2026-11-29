@@ -277,12 +277,14 @@ try {
         $o=$orders->create($quote,$details,'website-manual-collect','web','tester');$orders->collectOnDelivery($o['id'],'tester');$o=$orders->get($o['id']);check($o['payment_mode']==='cod'&&$o['payment_status']==='cod_pending'&&$o['status']==='placed','Website manual collection missing');check(!$billing->forOrder($o['id']),'Unpaid invoice issued');
         $o=$orders->create($quote,$online,'website-online-collect','web','tester');expectError(fn()=>$orders->collectOnDelivery($o['id'],'tester'),422);expectError(fn()=>$orders->confirm($o['id'],'tester','fake',true),422);
     });
-    test('explicit unpaid bill preserves balance and reuses the invoice after collection',function()use($orders,$quote,$details,$online,$billing){
+    test('explicit unpaid bill preserves balance and reuses the invoice after collection',function()use($orders,$quote,$details,$online,$billing,$db,$store){
         $o=$orders->create($quote,$details,'explicit-unpaid-invoice','manual','tester');$bill=$billing->issue($o['id'],true);$buyer=$bill['buyer'];
         check($orders->get($o['id'])['payment_status']==='pending','Issuing marked paid');check(!$billing->paymentState($bill)['payment_received'],'Unpaid label missing');
         check($billing->paymentState($bill)['amount_due']===$o['total'],'Wrong balance');check($billing->issue($o['id'],true)['id']===$bill['id'],'Duplicate unpaid bill');
         $orders->collectOnDelivery($o['id'],'tester');foreach(['confirmed','preparing','out_for_delivery','delivered'] as $status)$orders->advance($o['id'],$status,'tester');
-        check(!$billing->paymentState($bill)['payment_received'],'Delivery settled payment');$orders->confirm($o['id'],'tester','cash-collected',true);
+        $count=(int)$db->one('SELECT COUNT(*) AS n FROM billing_invoice WHERE tenant_id=?',[$store->id()])['n'];
+        check(!$billing->paymentState($bill)['payment_received'],'Delivery settled payment');$orders->confirm($o['id'],'tester','cash-collected',true);$orders->confirm($o['id'],'tester','cash-collected',true);
+        check((int)$db->one('SELECT COUNT(*) AS n FROM billing_invoice WHERE tenant_id=?',[$store->id()])['n']===$count,'Collection issued another invoice');
         $settled=$billing->issue($o['id']);check($settled['id']===$bill['id']&&$settled['number']===$bill['number']&&$settled['buyer']===$buyer,'Invoice was replaced');check($billing->paymentState($bill)['payment_received'],'Collection not reflected');
         $o=$orders->create($quote,$online,'online-unpaid-invoice-denied','web','tester');expectError(fn()=>$billing->issue($o['id'],true),422);
     });
@@ -599,7 +601,8 @@ try {
         check($sample===$before,'Rendering changed frozen invoice');
         $sample['lines']=array_fill(0,60,['description'=>'Long invoice product with descriptive name','quantity'=>1,'unit_price'=>'100.00','taxable'=>'100.00','tax'=>'0.00','discount'=>'0.00','sac'=>'996331']);$sample['total']=$sample['taxable']='6000.00';$sample['amount_words']='Six Thousand Rupees Only';$payment['amount_due']='6000.00';$pdf=Annam\InvoicePdf::invoice($sample,$payment);check(preg_match_all('~/Type\s*/Page\b~',$pdf)>1,'Long invoice failed to paginate');
     });
-    test('manual booking status controls stay hidden and online payments never show manual collection',function()use($orders,$paidOrder){
+    test('manual booking status controls stay hidden and online payments never show manual collection',function()use($orders,$paidOrder,$invoice){
+        $sampleInvoice=$invoice;
         $base=$orders->get((int)$paidOrder['id']);$base['status']='placed';$base['payment_status']='pending';$base['payment_mode']='manual';$base['address']=[];$base['items']=[];
         $intent=null;$invoice=null;$events=[];$charge=null;$customer=['name'=>'Sample','phone'=>'919999999999'];
         foreach([['manual','manual',false,true],['web','manual',true,true],['web','online',true,false]] as [$channel,$mode,$statusControls,$manualPayment]){
@@ -613,6 +616,9 @@ try {
                 check(str_contains($html,'invoice is issued automatically'),'Online invoice explanation missing');
             }
         }
+        $order=$base;$order['channel']='manual';$order['payment_mode']='cod';$invoice=$sampleInvoice;$intent=null;
+        ob_start();require ANNAM_ROOT.'/views/order-detail.php';$html=ob_get_clean();
+        check(str_contains($html,'Confirm payment received</button>')&&!str_contains($html,'Confirm payment &amp; issue bill</button>'),'Existing COD invoice asks to issue another bill');
     });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";

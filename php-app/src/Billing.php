@@ -26,6 +26,7 @@ final class Billing {
     public function afterPayment(int $id): ?array {
         $order=(new Orders($this->store))->get($id);
         if($order['payment_status']!=='paid'||$order['status']==='cancelled')return null;
+        if($existing=$this->forOrder($id))return $existing;
         if($order['channel']==='web'||$this->timing()==='on_payment'||$order['status']==='delivered')return $this->tryIssue($id);
         return null;
     }
