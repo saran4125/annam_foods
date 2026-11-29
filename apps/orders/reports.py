@@ -31,7 +31,18 @@ def report_data(*, start, end, meal='', product='', delivery_date=None, include_
             if order.payment_status=='paid':paid_order_value+=order.total
     rows=[{'meal':key[0],'product_id':key[1],'product':key[2],'catalog_category':key[3],
            'quantity':value['quantity'],'amount':value['amount'],'orders':len(value['orders'])} for key,value in sorted(products.items())]
-    return {'rows':rows,'order_count':count,'order_value':order_total,'paid_order_value':paid_order_value,
+    labels={'breakfast':'Breakfast','lunch':'Lunch','dinner':'Dinner','snacks':'Shop'}
+    groups={key:{'key':key,'label':label,'quantity':0,'amount':Decimal('0'),'order_ids':set(),'rows':[]} for key,label in labels.items()}
+    for row in rows:
+        key=row['meal'] if row['meal'] in labels else 'other'
+        group=groups.setdefault(key,{'key':key,'label':'Other / review','quantity':0,'amount':Decimal('0'),'order_ids':set(),'rows':[]})
+        group['rows'].append(row);group['quantity']+=row['quantity'];group['amount']+=row['amount']
+    for key,value in products.items():
+        group=groups[key[0] if key[0] in labels else 'other'];group['order_ids'].update(value['orders'])
+    total=sum((g['amount'] for g in groups.values()),Decimal('0'))
+    for group in groups.values():
+        group['orders']=len(group.pop('order_ids'));group['basis_points']=int(group['amount']*10000/total) if total else 0
+    return {'groups':list(groups.values()),'product_count':len({row['product_id'] or row['product'] for row in rows}),'rows':rows,'order_count':count,'order_value':order_total,'paid_order_value':paid_order_value,
             'quantity':sum(r['quantity'] for r in rows),'items_amount':sum((r['amount'] for r in rows),Decimal('0'))}
 
 
