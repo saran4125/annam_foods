@@ -1,3 +1,25 @@
+# One-button cash on delivery invoice — 29 November 2026
+
+Billing orders now have one Generate cash on delivery invoice action. It chooses
+COD and issues the unpaid invoice in one transaction, then returns to the order
+with View/print and Download invoice PDF links. Existing invoices are reused;
+retries never allocate a second number. Real collection remains a separate,
+collapsed Record payment received action. Online/test, paid-without-invoice,
+refunded and cancelled orders cannot be converted to unpaid COD.
+
+Older orders with no pricing snapshot retain their exact agreed total when it
+matches their item/delivery sum, regardless of a later whole-rupee rounding
+preference. This fixes the 589.98-to-590.00 legacy mismatch without changing the
+order, bypassing tax/total validation or rewriting issued invoices. Explicit
+pricing snapshots remain enforced. Failed issuance rolls back the COD selection.
+
+Validation: 725 Python main tests; 546 PHP branch Python tests; native SQLite and
+PostgreSQL 100 tests each. Actual browser checks in both versions cover one-click
+generation, pending payment, exact 589.98 total, PDF download and repeat requests
+at mobile/tablet/desktop widths.
+
+---
+
 # Bill readability, invoice lists, stock and photo recovery — 29 November 2026
 
 Customer name/address, product description, quantity and payment state are larger

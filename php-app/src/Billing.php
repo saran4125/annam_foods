@@ -36,6 +36,15 @@ final class Billing {
         $number=Settings::number($profile['number_format'],$profile['invoice_prefix'].($series==='credit'?'C':''),$fy,$seq);
         $this->store->update('billing_invoicesequence',$row['id'],['next_no'=>$seq+1]);return ['number'=>$number,'financial_year'=>$fy,'sequence_no'=>$seq];
     }
+    public function codInvoice(int $orderId, string $actor): array {
+        return $this->store->db->transaction(function() use ($orderId,$actor) {
+            $this->store->lock();
+            (new Orders($this->store))->get($orderId,true);
+            if($existing=$this->forOrder($orderId))return $existing;
+            (new Orders($this->store))->collectOnDelivery($orderId,$actor);
+            return $this->issue($orderId,true);
+        });
+    }
     public function issue(int $orderId, bool $allowUnpaid=false): array {
         return $this->store->db->transaction(function()use($orderId,$allowUnpaid){
             $this->store->lock();$order=(new Orders($this->store))->get($orderId,true);if($existing=$this->forOrder($orderId))return $existing;
@@ -60,7 +69,8 @@ final class Billing {
             }
             $fee=Money::parse($order['delivery_fee']);if($fee)$lines[]=$this->line('Delivery fee',1,$order['delivery_fee'],$fee,$regular&&$profile['delivery_fee_taxable']?Money::parse((string)$profile['tax_rate']):0,0,$profile['sac'],$profile,$interstate,$totals);
             $raw=array_sum($totals);$total=$profile['round_total']?Money::ratio($raw,100)*100:$raw;
-            if($total!==Money::parse($order['total']))throw new HttpError(422,'Bill total does not match the paid order. Review tax and rounding settings.');
+            if(!$order['pricing']&&$raw===Money::parse($order['total']))$total=$raw;
+            if($total!==Money::parse($order['total']))throw new HttpError(422,'Bill total does not match the saved order. Review tax and rounding settings.');
             $values=['kind'=>$kind,'series'=>'bill','order_id'=>$orderId,'original_id'=>null,'seller'=>json_encode($seller,JSON_THROW_ON_ERROR),'buyer'=>json_encode($buyer,JSON_THROW_ON_ERROR),'lines'=>json_encode($lines,JSON_THROW_ON_ERROR),'round_off'=>Money::signedDecimal($total-$raw),'total'=>Money::decimal($total),'amount_words'=>self::words($total),'payment_mode'=>$order['payment_mode'],'payment_ref'=>($unpaid?'':mb_substr($order['payment_reference']?:$order['external_ref'],0,120)),'pdf'=>'','issued_at'=>date('c'),'sent_customer_at'=>null,'sent_owner_at'=>null]+$this->allocate($profile,'bill');
             foreach($totals as $key=>$amount)$values[$key]=Money::decimal($amount);$row=$this->store->insert('billing_invoice',$values);if($intent)$this->store->update('payments_paymentintent',$intent['id'],['bill_error'=>'']);return $this->get((int)$row['id']);
         });

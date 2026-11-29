@@ -573,6 +573,22 @@ try {
         $r=$reports->orderGroups(['sort'=>'invoice']);$seenEmpty=false;$last=null;
         foreach($r['records'] as $row){if(!$row['invoice_id']){$seenEmpty=true;continue;}check(!$seenEmpty,'Unissued order before issued invoice');$i=$store->db->one('SELECT financial_year,sequence_no FROM billing_invoice WHERE tenant_id=? AND id=?',[$store->id(),$row['invoice_id']]);$value=[$i['financial_year'],(int)$i['sequence_no']];if($last!==null)check($last<=$value,'Invoice sequence incorrect');$last=$value;}
     });
+    test('one COD action issues exact legacy total once and rolls back failed choices',function()use($store,$db,$placed){
+        $old=$store->profile();$db->rows("UPDATE tenancy_billingprofile SET gst_mode='unregistered',round_total=true WHERE tenant_id=?",[$store->id()]);
+        $o=$db->one('SELECT * FROM orders_order WHERE tenant_id=? AND id=?',[$store->id(),$placed['id']]);unset($o['id']);$o['order_no']='COD-ONE-'.bin2hex(random_bytes(4));$o['external_ref']='';$o['status']='placed';$o['channel']='manual';$o['payment_mode']='manual';$o['payment_status']='pending';$o['pricing']='{}';$o['discount']='0.00';$o['subtotal']='549.98';$o['delivery_fee']='40.00';$o['total']='589.98';
+        $o['items']=json_encode([['name'=>'Cow Ghee','quantity'=>1,'unit_price'=>'360.00','line_total'=>'360.00'],['name'=>'Pottu Kadalai Urundai','quantity'=>1,'unit_price'=>'99.98','line_total'=>'99.98'],['name'=>'Laddu','quantity'=>1,'unit_price'=>'90.00','line_total'=>'90.00']]);
+        $id=insert($db,'orders_order',$o);$b=new Annam\Billing($store);$invoice=$b->codInvoice($id,'test');
+        check($invoice['total']==='589.98'&&Money::parse($invoice['round_off'])===0,'Legacy agreed paise changed by today rounding');
+        $current=(new Annam\Orders($store))->get($id);check($current['payment_mode']==='cod'&&$current['payment_status']==='cod_pending','COD did not stay unpaid');
+        check($invoice['payment_mode']==='cod'&&$invoice['buyer']['payment_status_at_issue']==='unpaid','Wrong invoice payment status');
+        check($b->codInvoice($id,'test')['id']===$invoice['id'],'Duplicate invoice generated');
+        $o['order_no']='COD-BAD-'.bin2hex(random_bytes(4));$o['total']='999.00';$bad=insert($db,'orders_order',$o);$count=(int)$db->one('SELECT COUNT(*) AS n FROM billing_invoice WHERE tenant_id=?',[$store->id()])['n'];
+        expectError(fn()=>$b->codInvoice($bad,'test'),422);$current=(new Annam\Orders($store))->get($bad);check($current['payment_mode']==='manual'&&$current['payment_status']==='pending','Failed issue changed payment choice');
+        check((int)$db->one('SELECT COUNT(*) AS n FROM billing_invoice WHERE tenant_id=?',[$store->id()])['n']===$count,'Failed issue consumed invoice');
+        $o['total']='589.98';$o['order_no']='COD-FROZEN-'.bin2hex(random_bytes(4));$o['pricing']='{"round_total":true}';$frozen=insert($db,'orders_order',$o);expectError(fn()=>$b->codInvoice($frozen,'test'),422);
+        $o['pricing']='{}';foreach([['online','pending','placed'],['manual','paid','placed'],['cod','cod_pending','cancelled'],['manual','refunded','placed']] as [$mode,$status,$state]){$o['order_no']='COD-DENY-'.bin2hex(random_bytes(4));$o['payment_mode']=$mode;$o['payment_status']=$status;$o['status']=$state;$denied=insert($db,'orders_order',$o);expectError(fn()=>$b->codInvoice($denied,'test'),422);}
+        $db->rows('UPDATE tenancy_billingprofile SET gst_mode=?,round_total=? WHERE tenant_id=?',[$old['gst_mode'],$old['round_total'],$store->id()]);
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

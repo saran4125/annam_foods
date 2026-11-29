@@ -66,6 +66,11 @@ final class BillingPortal {
                     else{if(($_POST['confirmed_refund']??'')!=='yes')throw new HttpError(422,'Confirm the full refund before submitting.');$payments->refund((int)$order['id'],(string)($_POST['reason']??''),$actor);}
                     $_SESSION['notice']='Provider status checked. Financial status changes only after provider verification.';redirect('/billing/orders/'.$order['id'].'/');
                 }
+                if($action==='bill/'&&($_POST['action']??'')==='generate_cod_invoice'){
+                    try{$invoice=$billing->codInvoice((int)$order['id'],$actor);$_SESSION['notice']='Invoice '.$invoice['number'].' is ready.';}
+                    catch(HttpError|\InvalidArgumentException $error){if($error instanceof HttpError&&$error->status!==422)throw $error;$_SESSION['notice_error']=true;$_SESSION['notice']=$error->getMessage();}
+                    redirect('/billing/orders/'.$order['id'].'/');
+                }
                 try{if($action==='payment/'){
                     if(($_POST['action']??'')==='collect_on_delivery'){$orders->collectOnDelivery((int)$order['id'],$actor);$_SESSION['notice']='Payment not received: collect on delivery. Confirm actual collection here later.';redirect('/billing/orders/'.$order['id'].'/');}
                     $orders->confirm((int)$order['id'],$actor,(string)($_POST['reference']??''),($_POST['confirmed']??'')==='yes');
