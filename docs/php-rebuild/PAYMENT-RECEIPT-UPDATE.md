@@ -1,3 +1,10 @@
+# Remove invoice signature footer — 29 November 2026
+
+Removed the computer-generated/no-signature sentence and its footer rules from
+invoice screens, browser print and native PDFs. Native PDF page identifiers remain.
+
+---
+
 # Larger cash on delivery badge — 29 November 2026
 
 Increased the centred green COD badge from 11px to 14px on screen/print and

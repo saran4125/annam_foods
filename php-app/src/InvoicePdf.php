@@ -64,7 +64,7 @@ final class InvoicePdf {
         $pdf=new class extends \TCPDF {
             public string $invoiceNumber='';
             public function Footer(): void {
-                $this->SetY(-19);$this->SetDrawColor(120,120,120);$this->Line(10,$this->GetY(),200,$this->GetY());$this->SetY(-17);$this->SetFont('dejavusans','',8);$this->Cell(0,4,'This is a computer-generated invoice; no signature is required.',0,1,'L');$this->SetFont('dejavusans','',7);$this->Cell(0,4,$this->invoiceNumber.' · Page '.$this->getAliasNumPage(),0,0,'R');
+                $this->SetY(-13);$this->SetFont('dejavusans','',7);$this->Cell(0,4,$this->invoiceNumber.' · Page '.$this->getAliasNumPage(),0,0,'R');
             }
         };
         $pdf->invoiceNumber=$invoice['number'];$pdf->SetPrintHeader(false);$pdf->SetPrintFooter(true);$pdf->SetCreator('Annam Foods');$pdf->SetTitle($bill['document_title'].' '.$invoice['number']);$pdf->SetMargins(10,10,10);$pdf->SetAutoPageBreak(true,23);$pdf->SetFont('dejavusans','',9);$pdf->SetTextColor(17,17,17);$pdf->AddPage();
