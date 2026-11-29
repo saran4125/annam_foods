@@ -532,6 +532,14 @@ try {
         $store->db->rows('UPDATE catalog_menuitem SET in_stock=false WHERE tenant_id=? AND id=?',[$store->id(),$id]);
         check(count($store->menu($day,$slots['breakfast']))===1&&$store->menu($day,$slots['dinner'])===[],'Explicit per-meal stock did not override old shared flag');
     });
+    test('category visuals keep combined orders unique and include unpaid manual items',function()use($store,$db,$placed){
+        $o=$db->one('SELECT * FROM orders_order WHERE tenant_id=? AND id=?',[$store->id(),$placed['id']]);unset($o['id']);$o['order_no']='REPORT-'.bin2hex(random_bytes(4));$o['external_ref']='';$o['channel']='manual';$o['payment_status']='cod_pending';$o['status']='placed';$o['placed_at']=date('c');
+        $o['items']=json_encode([['item_id'=>991,'name'=>'Unique group fixture A','quantity'=>1,'line_total'=>'15.00','meal_key'=>'breakfast'],['item_id'=>992,'name'=>'Unique group fixture B','quantity'=>2,'line_total'=>'25.00','meal_key'=>'breakfast'],['item_id'=>993,'name'=>'Unique group fixture C','quantity'=>3,'line_total'=>'60.00','meal_key'=>'lunch']]);$o['total']='120.00';$o['subtotal']='100.00';$o['delivery_fee']='20.00';insert($db,'orders_order',$o);
+        $r=(new Annam\Reports($store))->data(['start'=>date('Y-m-d').'T00:00','end'=>date('Y-m-d\TH:i:s',time()+2),'product'=>'Unique group fixture']);$g=array_column($r['groups'],null,'key');
+        check($r['order_count']===1&&$r['items_amount']==='100.00'&&$r['product_count']===3,'Summary double counted or omitted unpaid manual order');
+        check($g['breakfast']['orders']===1&&$g['breakfast']['quantity']===3&&$g['breakfast']['amount']==='40.00','Breakfast count not distinct');
+        check($g['lunch']['orders']===1&&$g['breakfast']['basis_points']===4000&&$g['dinner']['quantity']===0,'Chart or zero category incorrect');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

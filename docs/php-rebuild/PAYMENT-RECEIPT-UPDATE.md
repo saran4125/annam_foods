@@ -1,3 +1,20 @@
+# Categorized sales reports — 29 November 2026
+
+Selected-period reports now show total matching orders, item quantities, unique
+products and item value, followed by Breakfast, Lunch, Dinner and Shop cards
+with visual value-share bars. Expand each category for its product breakdown.
+Unknown historical categories remain visible under Other / review.
+
+Unpaid manual orders are included. Combined orders count once within each
+category; category counts cannot be added together. Item values exclude delivery
+and order-level tax. Existing filters, daily sales and CSV exports are preserved.
+
+Validation: Python 711 tests; PHP branch Python 546 tests; native PHP SQLite and
+PostgreSQL 96 behavioural tests each; mobile, tablet and desktop browser checks
+for cards, expandable tables, overflow and CSV downloads in both versions.
+
+---
+
 # Separate meal/date stock and staff recovery — 29 November 2026
 
 Dated meal stock switches now write an independent inventory-bucket override.
