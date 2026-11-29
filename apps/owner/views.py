@@ -651,6 +651,10 @@ def order_payment(request, pk):
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect("owner:order", pk=pk)
+    invoice = order.invoices.exclude(kind="credit_note").first()
+    if invoice:
+        messages.success(request, "Payment receipt confirmed. Existing invoice retained.")
+        return redirect("owner:order", pk=order.pk)
     try:
         invoice = issue_bill(order)
     except (ValueError, ValidationError) as exc:
