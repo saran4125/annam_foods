@@ -306,4 +306,4 @@ def test_staff_cannot_relabel_packed_snacks_as_breakfast(kitchen,menu,meals):
     with tenant_context(kitchen):
         item=MenuItem.objects.create(name='Packed snack',fulfilment='courier',price=200)
         with pytest.raises(ValueError,match='must use the Snacks'):
-            create_staff_order(kitchen,name='Buyer',phone='919999999999',channel='manual',payment_mode='manual',requested=[(item.pk,1,'breakfast')],token='wrong-category',actor='test')
+            create_staff_order(kitchen,fulfilment_method='collection',name='Buyer',phone='919999999999',channel='manual',payment_mode='manual',requested=[(item.pk,1,'breakfast')],token='wrong-category',actor='test')

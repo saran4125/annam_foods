@@ -21,7 +21,7 @@ def item(kitchens):
 
 def booking(tenant, item, channel="manual"):
     return {"token": signing.dumps({"tenant": tenant.pk, "key": "unique-test-booking"}, salt="staff-billing"),
-            "channel": channel, "name": "Buyer", "phone": "919999999999", "address": "", "zone": "",
+            "channel": channel, "name": "Buyer", "phone": "919999999999", "address": "", "zone": "collection",
             "payment_mode": "manual", "lines-TOTAL_FORMS": "1", "lines-INITIAL_FORMS": "0",
             "lines-MIN_NUM_FORMS": "1", "lines-MAX_NUM_FORMS": "50",
             "lines-0-item": str(item.pk), "lines-0-meal": "lunch", "lines-0-quantity": "2", "unit_price": "0.01"}
@@ -289,3 +289,39 @@ def test_unpaid_bill_then_collection_reuses_number(signed_in, kitchens, item):
         state = receipt_details(invoice)
         assert state['payment_received'] and state['amount_due'] == 0
         assert state['settlement_reference'] == 'CASH-COLLECTED'
+
+
+def test_staff_must_explicitly_choose_delivery_or_collection(signed_in,kitchens,item):
+    data=booking(kitchens[0],item);data['zone']=''
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==200 and 'zone' in response.context['form'].errors
+    with tenant_context(kitchens[0]):
+        assert not Order.objects.exists()
+        with pytest.raises(ValueError,match='Select a delivery area'):
+            create_staff_order(kitchens[0],name='Buyer',phone='919999999999',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],token='no-selection',actor='test')
+    data['zone']='collection'
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==302
+    with tenant_context(kitchens[0]):
+        order=Order.objects.get();assert order.delivery_fee==0 and order.address['fulfilment']=='Collection'
+
+
+def test_staff_area_supplies_pincode_and_current_fee_and_enforces_its_meals(signed_in,kitchens,item):
+    with tenant_context(kitchens[0]):
+        first=DeliveryZone.objects.create(pincode='600041',area_name='Area A',delivery_fee=30,slot_keys=['lunch'])
+        second=DeliveryZone.objects.create(pincode='600041',area_name='Area B',delivery_fee=60,slot_keys=['breakfast'])
+    data=booking(kitchens[0],item);data.update(zone=str(first.pk),postal_code='999999',address='12 Example street',city='Chennai')
+    with tenant_context(kitchens[0]):DeliveryZone.objects.filter(pk=first.pk).update(delivery_fee=45)
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==302
+    with tenant_context(kitchens[0]):
+        order=Order.objects.get();assert order.address['pincode']=='600041' and order.address['zone_id']==first.pk
+        assert order.delivery_fee==45 and order.total==245
+    data['token']=signing.dumps({'tenant':kitchens[0].pk,'key':'second-area'},salt='staff-billing');data['zone']=str(second.pk)
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==200
+    with tenant_context(kitchens[0]):assert Order.objects.count()==1
+    with tenant_context(kitchens[0]):DeliveryZone.objects.filter(pk=first.pk).update(active=False)
+    data['zone']=str(first.pk)
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==200 and 'zone' in response.context['form'].errors

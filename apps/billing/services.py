@@ -389,6 +389,10 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
     existing = Order.objects.filter(external_ref=external_ref).first()
     if existing:
         return existing
+    if not zone and fulfilment_method not in ('collection', 'courier'):
+        raise ValueError("Select a delivery area or explicitly choose collection / takeaway.")
+    if zone and fulfilment_method in ('collection', 'courier'):
+        raise ValueError("Choose one delivery area or collection method.")
     from apps.catalog.models import MenuSchedule
     from apps.delivery.policies import validate_combination,restriction_message,snacks_delivery_quote
     quantities = {}
@@ -449,7 +453,9 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
         snapshot["courier_deferred"]=True
     elif zone:
         from apps.delivery.models import DeliveryZone
-        zone = DeliveryZone.objects.get(pk=zone.pk, active=True)
+        zone = DeliveryZone.objects.filter(pk=zone.pk, active=True).first()
+        if zone is None:
+            raise ValueError("Choose an active delivery area.")
         message=restriction_message(zone.pincode,keys,area_id=zone.pk)
         if message:
             raise ValueError(message)
@@ -458,7 +464,7 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
         if subtotal < zone.min_order:
             raise ValueError(f"This delivery area requires a minimum order of ₹{zone.min_order}.")
         fee = zone.delivery_fee
-        snapshot = {"line1": address, "area": zone.area_name, "pincode": zone.pincode}
+        snapshot = {"line1": address, "area": zone.area_name, "pincode": zone.pincode, "zone_id": zone.pk, "city": city, "state": state or "Tamil Nadu", "country": country or "India"}
     total = subtotal + fee
     if total <= 0 or total >= Decimal("100000000"):
         raise ValueError("Order total must be positive and below ₹10 crore.")
@@ -535,7 +541,11 @@ def lookup_staff_customer(phone):
     zone = None
     if snapshot.get('pincode') and not snapshot.get('courier_deferred'):
         zones = DeliveryZone.objects.filter(active=True, pincode=snapshot['pincode'])
-        if snapshot.get('area'):
+        if snapshot.get('fulfilment') == 'Collection':
+            zones = zones.none()
+        if str(snapshot.get('zone_id', '')).isdigit():
+            zone = zones.filter(pk=snapshot['zone_id']).first()
+        if not zone and snapshot.get('area'):
             zone = zones.filter(area_name=snapshot['area']).first()
         elif zones.count() == 1:
             zone = zones.first()
@@ -543,9 +553,9 @@ def lookup_staff_customer(phone):
         'name': name,
         'address': '\n'.join(str(snapshot[key]) for key in ('line1', 'line2', 'landmark') if snapshot.get(key)),
         'city': snapshot.get('city', ''), 'state': snapshot.get('state') or 'Tamil Nadu',
-        'country': snapshot.get('country') or 'India', 'postal_code': snapshot.get('pincode', ''),
-        'zone': str(zone.pk) if zone else '',
-        'fulfilment_method': 'courier' if snapshot.get('courier_deferred') else '',
+        'country': snapshot.get('country') or 'India', 'postal_code': zone.pincode if zone else snapshot.get('pincode', ''),
+        'zone': str(zone.pk) if zone else 'courier' if snapshot.get('courier_deferred') else '',
+        'fulfilment_method': 'courier' if snapshot.get('courier_deferred') else 'local',
     }
     return {'found': True, 'details': details,
-            'needs_area_selection': bool(snapshot.get('pincode') and not zone and not snapshot.get('courier_deferred'))}
+            'needs_area_selection': bool(not zone and not snapshot.get('courier_deferred'))}

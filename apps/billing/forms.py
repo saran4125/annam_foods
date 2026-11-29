@@ -8,7 +8,12 @@ from apps.delivery.models import DeliveryZone
 
 class AreaField(forms.ModelChoiceField):
     def label_from_instance(self,obj):
-        return f'{obj.pincode} — {obj.area_name} — ₹{obj.delivery_fee:.2f}'
+        return f'{obj.area_name} — {obj.pincode} — ₹{obj.delivery_fee:.2f}'
+
+    def clean(self, value):
+        if value in ('collection', 'courier'):
+            return None
+        return super().clean(value)
 
 
 class ManualOrderForm(forms.Form):
@@ -18,19 +23,21 @@ class ManualOrderForm(forms.Form):
     phone = forms.CharField(max_length=20, label="Customer phone")
     address = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
     delivery_date = forms.DateField(required=False,label='Delivery date',widget=forms.DateInput(attrs={'type':'date','class':'o-input'}))
-    fulfilment_method = forms.ChoiceField(required=False,choices=[('','Use selected local area or collection'),('courier','Courier outside Chennai — charge after dispatch')])
+    fulfilment_method = forms.CharField(required=False,widget=forms.HiddenInput)
     city = forms.CharField(required=False,max_length=80)
     state = forms.CharField(required=False,max_length=100,initial='Tamil Nadu')
     country = forms.CharField(required=False,max_length=80,initial='India')
     postal_code = forms.CharField(required=False,max_length=20)
-    zone = AreaField(queryset=DeliveryZone.all_tenants.none(), required=False,
-        help_text="Leave empty for collection. Delivery fee and minimum come from the selected area.")
+    zone = AreaField(queryset=DeliveryZone.all_tenants.none(), required=True,
+        help_text="Choose a delivery area or explicitly choose collection. Pincode and delivery fee come from the area.")
     payment_mode = forms.ChoiceField(choices=[("manual", "UPI / cash / other payment recorded by staff"), ("cod", "Payment not received — collect on delivery")])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["zone"].queryset = DeliveryZone.objects.filter(active=True)
-        self.fields["zone"].empty_label = "Collection / takeaway"
+        self.fields["zone"].choices = [("", "Select delivery area"), ("collection", "Collection / takeaway"),
+            ("courier", "Courier outside Chennai — charge after dispatch"),
+            *[(z.pk, self.fields["zone"].label_from_instance(z)) for z in self.fields["zone"].queryset]]
         self.fields["zone"].label = "Delivery area"
         self.fields["channel"].label = "Order source"
         self.fields["payment_mode"].choices = [("manual", "Cash / UPI / bank transfer"), ("cod", "Payment not received — collect on delivery")]
@@ -48,6 +55,10 @@ class ManualOrderForm(forms.Form):
 
     def clean(self):
         data = super().clean()
+        selection = self.data.get("zone", "")
+        data["fulfilment_method"] = selection if selection in ("collection", "courier") else "local"
+        if data.get("zone"):
+            data["postal_code"] = data["zone"].pincode
         if data.get("zone") and not data.get("address"):
             self.add_error("address", "Enter a delivery address for this delivery area.")
         return data

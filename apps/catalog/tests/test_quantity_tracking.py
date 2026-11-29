@@ -31,8 +31,8 @@ def test_meal_stock_blocks_overselling_is_shared_and_restores_once(kitchens,cata
         assert create_order(tenant,requested=[RequestedLine(item.pk,2,'lunch')],external_ref='limited-web',**kwargs).pk==order.pk
         assert state(item,day,slot).remaining==1
         with pytest.raises(OrderError):
-            create_staff_order(tenant,name='Manual buyer',phone='919876543211',channel='manual',payment_mode='cod',requested=[(item.pk,2,'lunch')],delivery_date=day,token='too-many-manual',actor='test')
-        manual=create_staff_order(tenant,name='Manual buyer',phone='919876543211',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],delivery_date=day,token='last-manual',actor='test')
+            create_staff_order(tenant,fulfilment_method='collection',name='Manual buyer',phone='919876543211',channel='manual',payment_mode='cod',requested=[(item.pk,2,'lunch')],delivery_date=day,token='too-many-manual',actor='test')
+        manual=create_staff_order(tenant,fulfilment_method='collection',name='Manual buyer',phone='919876543211',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],delivery_date=day,token='last-manual',actor='test')
         assert state(item,day,slot).remaining==0 and not resolve_menu(day,slot)
         assert state(item,day+timedelta(days=1),slot) is None
         advance_status(order,'cancelled',actor='test');assert state(item,day,slot).remaining==2
@@ -47,7 +47,7 @@ def test_shop_stock_defaults_off_and_revision_restock_are_safe(kitchens,catalog)
         with pytest.raises(ValidationError):configure(item,tracked=True,quantity=5,revision=0)
         row=configure(item,tracked=True,quantity=2,operation='add',revision=row.revision)
         assert row.remaining==5
-        order=create_staff_order(kitchens[0],name='Stock buyer',phone='919876543215',channel='manual',payment_mode='cod',requested=[(item.pk,5,'snacks')],token='shop-stock',actor='test')
+        order=create_staff_order(kitchens[0],fulfilment_method='collection',name='Stock buyer',phone='919876543215',channel='manual',payment_mode='cod',requested=[(item.pk,5,'snacks')],token='shop-stock',actor='test')
         assert state(item).remaining==0
         advance_status(order,'cancelled',actor='test');assert state(item).remaining==5
         current=state(item);configure(item,tracked=False,revision=current.revision)

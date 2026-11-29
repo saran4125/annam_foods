@@ -98,3 +98,16 @@ def test_filled_details_can_be_edited_and_saved_without_changing_previous_orders
         assert lookup_staff_customer('9999999999')['details']['address']=='New street'
     page=signed_in.get('/billing/new/',HTTP_HOST=HOST).content.decode()
     assert page.index('id="id_phone"')<page.index('id="id_name"')
+
+
+def test_saved_area_id_survives_rename_but_inactive_area_requires_selection(signed_in,kitchens):
+    with tenant_context(kitchens[0]):
+        customer=Customer.objects.create(phone='919999999999',name='Regular customer')
+        zone=DeliveryZone.objects.create(pincode='600041',area_name='Old area',delivery_fee=30)
+        saved_order(customer,address={'line1':'12 Example street','pincode':'600041','area':'Old area','zone_id':zone.pk})
+        DeliveryZone.objects.filter(pk=zone.pk).update(area_name='Renamed area',delivery_fee=50)
+    data=signed_in.get(URL,{'phone':'9999999999'},HTTP_HOST=HOST).json()
+    assert data['details']['zone']==str(zone.pk) and data['details']['postal_code']=='600041'
+    with tenant_context(kitchens[0]):DeliveryZone.objects.filter(pk=zone.pk).update(active=False)
+    data=signed_in.get(URL,{'phone':'9999999999'},HTTP_HOST=HOST).json()
+    assert data['needs_area_selection'] and data['details']['zone']==''

@@ -26,7 +26,7 @@ def test_stock_switch_is_staff_only_scoped_and_separate_from_visibility(signed_i
         assert item.pk not in [row['id'] for row in staff_catalog()]
         assert not OrderLineForm({'item':item.pk,'meal':'snacks','quantity':1}).is_valid()
         with pytest.raises(ValueError,match='unavailable'):
-            create_staff_order(kitchens[0],name='Buyer',phone='9999999999',channel='manual',payment_mode='manual',
+            create_staff_order(kitchens[0],fulfilment_method='collection',name='Buyer',phone='9999999999',channel='manual',payment_mode='manual',
                 requested=[(item.pk,1,'snacks')],token='stock-denied',actor='test')
     signed_in.post(url,HTTP_HOST=HOST)
     with tenant_context(kitchens[0]):assert search_shop().filter(pk=item.pk).exists()

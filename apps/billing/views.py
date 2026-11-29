@@ -128,7 +128,7 @@ def new_order(request):
     for line in [*lines.forms, lines.empty_form]:
         line.fields["item"].choices = choices
     return render(request, "billing/new.html", {"form": form, "lines": lines,
-        "catalog": catalog, "delivery_areas": [{"id": z.pk, "fee": str(z.delivery_fee), "minimum": str(z.min_order)}
+        "catalog": catalog, "delivery_areas": [{"id": z.pk, "fee": str(z.delivery_fee), "minimum": str(z.min_order), "pincode": z.pincode, "slot_keys": z.slot_keys}
                                                 for z in form.fields["zone"].queryset]})
 
 
