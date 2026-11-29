@@ -589,6 +589,16 @@ try {
         $o['pricing']='{}';foreach([['online','pending','placed'],['manual','paid','placed'],['cod','cod_pending','cancelled'],['manual','refunded','placed']] as [$mode,$status,$state]){$o['order_no']='COD-DENY-'.bin2hex(random_bytes(4));$o['payment_mode']=$mode;$o['payment_status']=$status;$o['status']=$state;$denied=insert($db,'orders_order',$o);expectError(fn()=>$b->codInvoice($denied,'test'),422);}
         $db->rows('UPDATE tenancy_billingprofile SET gst_mode=?,round_total=? WHERE tenant_id=?',[$old['gst_mode'],$old['round_total'],$store->id()]);
     });
+    test('trade invoice PDF fits three products and COD due on one A4 page',function()use($invoice){
+        $sample=$invoice;$sample['payment_mode']='cod';$sample['buyer']['payment_status_at_issue']='unpaid';$sample['seller']['gst_mode']='unregistered';$sample['total']='589.98';$sample['taxable']='589.98';$sample['cgst']=$sample['sgst']=$sample['igst']='0.00';$sample['round_off']='0.00';$sample['amount_words']='Five Hundred Eighty Nine Rupees And Ninety Eight Paise Only';
+        $sample['lines']=[];foreach([['Cow Ghee - 500gm','360.00'],['Pottu Kadalai Urundai','99.98'],['Pasiparuppu Laddu (5)','90.00'],['Delivery fee','40.00']] as [$name,$amount])$sample['lines'][]=['description'=>$name,'quantity'=>1,'unit_price'=>$amount,'taxable'=>$amount,'tax'=>'0.00','discount'=>'0.00','sac'=>'996331'];
+        $before=$sample;$payment=['payment_received'=>false,'payment_refunded'=>false,'amount_due'=>'589.98','settlement_reference'=>''];$bill=Annam\ReceiptPresentation::details($sample,$payment);
+        check(count($bill['product_lines'])===3&&$bill['items_subtotal']==='549.98'&&$bill['delivery_amount']==='40.00','Delivery not separated correctly');
+        $pdf=Annam\InvoicePdf::invoice($sample,$payment);check(str_starts_with($pdf,'%PDF-')&&preg_match_all('~/Type\s*/Page\b~',$pdf)===1,'Normal invoice spilled onto another page');
+        $invoice=$sample;ob_start();require ANNAM_ROOT.'/views/invoice-body.php';$html=ob_get_clean();check(str_contains($html,'<th scope="col">Quantity</th>')&&str_contains($html,'Same as shipping address')&&!str_contains($html,'CGST'),'Print columns or unregistered tax rows incorrect');
+        check($sample===$before,'Rendering changed frozen invoice');
+        $sample['lines']=array_fill(0,60,['description'=>'Long invoice product with descriptive name','quantity'=>1,'unit_price'=>'100.00','taxable'=>'100.00','tax'=>'0.00','discount'=>'0.00','sac'=>'996331']);$sample['total']=$sample['taxable']='6000.00';$sample['amount_words']='Six Thousand Rupees Only';$payment['amount_due']='6000.00';$pdf=Annam\InvoicePdf::invoice($sample,$payment);check(preg_match_all('~/Type\s*/Page\b~',$pdf)>1,'Long invoice failed to paginate');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

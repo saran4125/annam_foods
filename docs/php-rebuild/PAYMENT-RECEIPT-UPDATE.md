@@ -1,3 +1,27 @@
+# A4 invoice matching the printed reference — 29 November 2026
+
+Replaced the receipt-card invoice with a conventional A4 trade invoice: logo and
+issued seller information, centred invoice heading, date/number at the right,
+shipping/billing blocks, bordered Product/Quantity/Unit price/Total columns,
+right-aligned totals, amount in words, bold payment status and FSSAI/footer.
+Delivery is shown in the totals block. Original prices and bank details are not
+invented: only existing frozen values may appear. Missing separate billing
+addresses are labelled Same as shipping address. Zero GST rows stay hidden for
+unregistered sellers; registered tax details and credits remain available.
+
+The Python ReportLab and PHP TCPDF endpoints now use this hierarchy too.
+Downloads use the authenticated native PDF instead of a canvas screenshot.
+Invoice numbers, issued monetary snapshots and payment status are preserved.
+Totals/payment/due are kept together; long item tables repeat their headings.
+
+Validation: the three-product 589.98 COD example fits one A4 page in native PDFs
+and browser print for both versions, with logo and all amounts. A 60-row browser
+print retains every item over four pages and keeps total/due together. Mobile,
+tablet and desktop checks pass. Validation: 727 Python main tests, 546 PHP-branch
+Python tests, and 101 native tests on each of SQLite and PostgreSQL.
+
+---
+
 # One-button cash on delivery invoice — 29 November 2026
 
 Billing orders now have one Generate cash on delivery invoice action. It chooses
