@@ -83,9 +83,9 @@ def invoice_pdf(invoice):
     if bill['is_credit'] and invoice.original_id:meta.append(para('Original bill: '+invoice.original.number,size=8,align=TA_RIGHT))
     heading=[para(bill['document_title'],bold=True,size=12,align=TA_CENTER)]
     if bill['header_cod']:
-        badge_text=Paragraph('Cash on delivery',ParagraphStyle('cod-badge',parent=normal,fontName='AnnamReceiptBold',fontSize=9,leading=12,alignment=TA_CENTER,textColor=colors.HexColor('#146936')))
+        badge_text=Paragraph('Cash on delivery',ParagraphStyle('cod-badge',parent=normal,fontName='AnnamReceiptBold',fontSize=11,leading=15,alignment=TA_CENTER,textColor=colors.HexColor('#146936')))
         badge=Table([[badge_text]],colWidths=[width*.24-12],cornerRadii=[8,8,8,8])
-        badge.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#e5f2e9')),('TEXTCOLOR',(0,0),(-1,-1),colors.HexColor('#146936')),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]))
+        badge.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,-1),colors.HexColor('#e5f2e9')),('TEXTCOLOR',(0,0),(-1,-1),colors.HexColor('#146936')),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]))
         heading += [Spacer(1,6),badge]
     header=table([[seller_block,heading,meta]],[width*.40,width*.24,width*.36]);header.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.6,colors.grey)]))
     shipping=[para('Collection details' if bill['collection'] else 'Shipping address',bold=True),para(buyer.get('name'),bold=True,size=12),para(buyer.get('phone'))]
