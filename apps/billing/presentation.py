@@ -1,4 +1,4 @@
-"""Receipt display values derived only from the issued invoice snapshots."""
+"""Shared document layout values from issued invoices or frozen order summaries."""
 from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit
@@ -100,13 +100,49 @@ def receipt_details(invoice):
         [('bank_name','Bank'),('account_holder','Account holder'),('account_number','Account number'),('ifsc','IFSC code'),('swift_code','SWIFT code')]
         if bank.get(key) or seller.get(key)]
     document_title = {'bill':'INVOICE','tax_invoice':'TAX INVOICE','bill_of_supply':'BILL OF SUPPLY','credit_note':'CREDIT NOTE'}.get(invoice.kind,'INVOICE')
-    settlement=invoice_payment(invoice)
+    is_summary=invoice.kind == 'order_summary'
+    settlement=invoice.summary_payment if is_summary else invoice_payment(invoice)
     header_cod=invoice.payment_mode == PaymentMode.COD and not settlement['payment_received'] and not settlement['payment_refunded'] and invoice.kind != 'credit_note'
     return {**settlement, 'header_cod':header_cod, 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
-            'address_lines': address_lines, 'document_title':document_title, 'product_lines':product_lines,
-            'items_subtotal':items_subtotal, 'delivery_amount':delivery_amount, 'delivery_line':delivery_line, 'bank_rows':bank_rows,
+            'address_lines': address_lines, 'document_title':'ORDER SUMMARY' if is_summary else document_title, 'product_lines':product_lines,
+            'is_summary':is_summary, 'summary_adjustment':getattr(invoice,'summary_adjustment',Decimal('0')),
+            'summary_payment_label':getattr(invoice,'summary_payment_label',''),
+            'items_subtotal':invoice.items_subtotal if is_summary else items_subtotal, 'delivery_amount':delivery_amount, 'delivery_line':delivery_line, 'bank_rows':bank_rows,
             'collection': address.get('fulfilment') == 'Collection',
             'cash_on_delivery': invoice.payment_mode == PaymentMode.COD,
             'lines': lines, 'discount': discount, 'payment_label': payment,
             'is_credit': invoice.kind == 'credit_note',
             'tax_registered': seller.get('gst_mode') == 'regular'}
+
+
+def order_summary_document(order):
+    """Read-only layout adapter: no invoice row, number allocation, tax repricing or save."""
+    from types import SimpleNamespace
+    from apps.tenancy.context import tenant_context
+    from apps.tenancy.models import BillingProfile
+    from .services import _amount_words
+    with tenant_context(order.tenant):
+        profile=BillingProfile.objects.get(tenant=order.tenant)
+    from apps.content.storage import BILL_LOGO
+    theme=order.tenant.config.theme or {}
+    seller={key:getattr(profile,key,'') for key in ('address','state','state_code','gstin','fssai_no','footer')}
+    seller.update(name=profile.legal_name or order.tenant.name,gst_mode='unregistered',
+                  tagline=order.tenant.config.tagline,logo_url=theme.get('billing_logo_url') or theme.get('logo_url') or BILL_LOGO)
+    buyer={'name':order.address.get('recipient_name') or order.customer.name,
+           'phone':order.address.get('phone') or order.customer.phone,'delivery_address':order.address,
+           'order_no':order.order_no,'slot':order.meal_label,
+           'delivery_date':order.delivery_date.isoformat() if order.delivery_date else '',
+           **{key:order.buyer_gst.get(key,'') for key in ('business_name','billing_address','gstin')}}
+    lines=[{'description':line['name'],'quantity':line['quantity'],'unit_price':line['unit_price'],
+            'taxable':line['line_total'],'tax':'0','discount':'0','sac':line.get('sac','')} for line in order.items]
+    lines.append({'description':'Delivery fee','quantity':1,'unit_price':str(order.delivery_fee),
+                  'taxable':str(order.delivery_fee),'tax':'0','discount':'0','sac':''})
+    paid=order.payment_status=='paid';refunded=order.payment_status=='refunded'
+    return SimpleNamespace(kind='order_summary',number=order.order_no,issued_at=order.placed_at,
+        tenant=order.tenant,buyer=buyer,seller=seller,lines=lines,total=order.total,items_subtotal=order.subtotal,
+        round_off=Decimal('0'),payment_mode=order.payment_mode,amount_words=_amount_words(order.total),
+        summary_adjustment=order.total-order.subtotal-order.delivery_fee,
+        summary_payment_label='Payment status: '+order.get_payment_status_display(),
+        summary_payment={'issued_unpaid':True,'payment_received':paid,'payment_refunded':refunded,
+                         'amount_due':Decimal('0') if paid or refunded else order.total,'settlement_reference':''},
+        get_kind_display=lambda:'Order summary')

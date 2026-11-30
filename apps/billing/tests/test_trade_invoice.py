@@ -49,3 +49,22 @@ def test_long_invoice_repeats_product_headings_and_keeps_due_with_total(billing_
         assert all('Quantity' in page.extract_text() for page in pages[:-1])
         assert 'Total payable' in pages[-1].extract_text() and 'Amount due' in pages[-1].extract_text()
         assert '6,000' in pages[-1].extract_text() or '6000.00' in pages[-1].extract_text()
+
+
+@pytest.mark.django_db
+def test_unissued_summary_uses_invoice_layout_with_frozen_totals_and_no_number_allocation(billing_order):
+    from apps.billing.models import Invoice, InvoiceSequence
+    from apps.billing.pdf import order_summary_pdf
+    from apps.billing.presentation import order_summary_document
+    tenant,order=billing_order
+    order.items=[{'name':name,'quantity':1,'unit_price':amount,'line_total':amount} for name,amount in [('Cow Ghee - 500gm','360.00'),('Pottu Kadalai Urundai','99.98'),('Pasiparuppu Laddu (5)','90.00')]]
+    order.subtotal=Decimal('549.98');order.delivery_fee=40;order.total=Decimal('584.98');order.payment_mode='cod';order.payment_status='cod_pending';order.save()
+    with tenant_context(tenant):
+        before=(Invoice.objects.count(),InvoiceSequence.objects.count(),order.items,order.total)
+        doc=order_summary_document(order);details=receipt_details(doc)
+        pages=PdfReader(BytesIO(order_summary_pdf(order))).pages;text=' '.join(' '.join(p.extract_text() for p in pages).split())
+        assert len(pages)==1 and all(value in text for value in ('ORDER SUMMARY','Quantity','Unit price','Shipping address','Billing address','584.98','-5.00','not a tax invoice'))
+        assert text.count('Cash on delivery')==1 and 'Invoice No:' not in text and 'Authorised signatory' not in text
+        assert details['summary_adjustment']==-5 and details['items_subtotal']==Decimal('549.98')
+        order.refresh_from_db()
+        assert (Invoice.objects.count(),InvoiceSequence.objects.count(),order.items,order.total)==before

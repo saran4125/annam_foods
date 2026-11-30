@@ -1,5 +1,6 @@
 """Customer documents remain browser-bound and preserve financial snapshots."""
 from io import BytesIO
+from pypdf import PdfReader
 import pytest
 from django.test import Client
 from apps.tenancy.context import tenant_context
@@ -104,6 +105,10 @@ def test_pending_order_summary_is_private_and_allocates_no_invoice(client,kitche
     pdf=client.get(url+'summary/download/',HTTP_HOST=HOST)
     assert page.status_code==200 and b'not a tax invoice' in page.content
     assert pdf.status_code==200 and pdf.content.startswith(b'%PDF-')
+    text=' '.join(' '.join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages).split())
+    assert all(value in text for value in ('ORDER SUMMARY','Shipping address','Billing address','Quantity','Unit price','Order total'))
+    assert 'Authorised signatory' not in text and 'Invoice No:' not in text
+    assert b'<th scope="col">Quantity</th>' in page.content
     assert Client().get(url+'summary/',HTTP_HOST=HOST).status_code==404
     with tenant_context(kitchen):
         assert not Invoice.objects.exists() and InvoiceSequence.objects.count()==before
@@ -119,5 +124,7 @@ def test_issued_unpaid_cod_invoice_is_downloadable_without_confirming_payment(cl
     state=client.get(url+'status/',HTTP_HOST=HOST).json()
     assert not state['paid'] and state['invoice_url'] and state['download_url']
     assert client.get(state['download_url'],HTTP_HOST=HOST).content.startswith(b'%PDF-')
+    assert client.get(url+'summary/',HTTP_HOST=HOST)['Location']==state['invoice_url']
+    assert client.get(url+'summary/download/',HTTP_HOST=HOST)['Location']==state['download_url']
     with tenant_context(kitchen):
         order.refresh_from_db();assert order.payment_status=='cod_pending' and Invoice.objects.count()==1

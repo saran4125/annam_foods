@@ -79,9 +79,10 @@ def invoice_pdf(invoice):
     seller_block += [para(seller.get('name'),bold=True,size=12),para(seller.get('address')),para(' · '.join(filter(None,[seller.get('state'),('State code '+seller['state_code']) if seller.get('state_code') else ''])))]
     if seller.get('gstin'):seller_block.append(para('GSTIN: '+seller['gstin']))
     if bill['tagline']:seller_block.append(para(bill['tagline'],size=8))
-    meta=[para('Invoice No: '+invoice.number,bold=True,size=8,align=TA_RIGHT),para('Invoice date: '+timezone.localtime(invoice.issued_at).strftime('%d-%m-%Y'),size=8,align=TA_RIGHT)]
+    meta=[para(('Order reference: ' if bill['is_summary'] else 'Invoice No: ')+invoice.number,bold=True,size=8,align=TA_RIGHT),para(('Order date: ' if bill['is_summary'] else 'Invoice date: ')+timezone.localtime(invoice.issued_at).strftime('%d-%m-%Y'),size=8,align=TA_RIGHT)]
+    if bill['is_summary']:meta=[para('Order reference:',bold=True,size=8,align=TA_RIGHT),para(invoice.number,bold=True,size=8,align=TA_RIGHT),para('Order date: '+timezone.localtime(invoice.issued_at).strftime('%d-%m-%Y'),size=8,align=TA_RIGHT)]
     if bill['is_credit'] and invoice.original_id:meta.append(para('Original bill: '+invoice.original.number,size=8,align=TA_RIGHT))
-    heading=[para(bill['document_title'],bold=True,size=12,align=TA_CENTER)]
+    heading=[para(word,bold=True,size=12,align=TA_CENTER) for word in ('ORDER','SUMMARY')] if bill['is_summary'] else [para(bill['document_title'],bold=True,size=12,align=TA_CENTER)]
     if bill['header_cod']:
         badge_text=Paragraph('Cash on delivery',ParagraphStyle('cod-badge',parent=normal,fontName='AnnamReceiptBold',fontSize=11,leading=15,alignment=TA_CENTER,textColor=colors.HexColor('#146936')))
         badge=Table([[badge_text]],colWidths=[width*.24-12],cornerRadii=[8,8,8,8])
@@ -113,13 +114,14 @@ def invoice_pdf(invoice):
     if bill['delivery_line']:totals.append(['Delivery charge'+(' (taxable)' if bill['tax_registered'] else ''),bill['delivery_amount']])
     if bill['discount'] and not bill['is_credit']:totals.append(['Discount included above',bill['discount']])
     if bill['tax_registered']:totals += [[label,getattr(invoice,label.lower())] for label in ('CGST','SGST','IGST')]
+    if bill['summary_adjustment']:totals.append(['Tax, discounts & rounding',bill['summary_adjustment']])
     if invoice.round_off:totals.append(['Round off',invoice.round_off])
-    total_label='Credit total' if bill['is_credit'] else 'Original total' if bill['payment_refunded'] else 'Total paid' if bill['payment_received'] else 'Total payable'
+    total_label='Order total' if bill['is_summary'] else 'Credit total' if bill['is_credit'] else 'Original total' if bill['payment_refunded'] else 'Total paid' if bill['payment_received'] else 'Total payable'
     total_rows=[[para(label,size=9),para(money(amount),bold=True,size=9,align=TA_RIGHT)] for label,amount in totals]
     total_rows.append([para(total_label,bold=True,size=11),para(money(invoice.total),bold=True,size=13,align=TA_RIGHT)])
     total_table=table(total_rows,[width*.48*.56-6,width*.48*.44-6]);total_table.setStyle(TableStyle([('LINEABOVE',(0,len(total_rows)-1),(-1,-1),.5,colors.grey),('RIGHTPADDING',(-1,0),(-1,-1),0)]))
     bottom=[Spacer(1,6),table([[para('In words: '+invoice.amount_words,size=8),total_table]],[width*.52,width*.48])]
-    status='Credit note issued' if bill['is_credit'] else 'Payment refunded' if bill['payment_refunded'] else 'Payment received' if bill['payment_received'] else 'Cash on delivery' if bill['cash_on_delivery'] else 'UNPAID — payment not received'
+    status=bill['summary_payment_label'] if bill['is_summary'] else 'Credit note issued' if bill['is_credit'] else 'Payment refunded' if bill['payment_refunded'] else 'Payment received' if bill['payment_received'] else 'Cash on delivery' if bill['cash_on_delivery'] else 'UNPAID — payment not received'
     payment=[]
     if not bill['header_cod']:
         if not bill['is_credit']:payment.append(para('Mode of payment: '+bill['payment_label'],bold=True,size=11))
@@ -131,6 +133,7 @@ def invoice_pdf(invoice):
     if seller.get('gst_mode')=='composition':bottom.append(para('Composition taxable person, not eligible to collect tax on supplies.',size=8))
     for label,value in bill['bank_rows']:bottom.append(para(label+': '+value,size=8))
     if seller.get('fssai_no'):bottom.append(para('FSSAI: '+seller['fssai_no'],size=8))
+    if bill['is_summary']:bottom.append(para('Order summary — not a tax invoice. This summary does not confirm payment. The numbered invoice will be available once issued by the kitchen.',size=8))
     if seller.get('footer'):bottom.append(para(seller['footer'],size=8))
     story.append(KeepTogether(bottom))
     def footer(canvas,doc):
@@ -148,7 +151,5 @@ def test_receipt_pdf(order):
 
 
 def order_summary_pdf(order):
-    rows=[('Items','Amount')]+[(f"{line['name']} · {line['quantity']} × ₹{line['unit_price']}",f"₹{line['line_total']}") for line in order.items]
-    rows += [('Items subtotal',f'₹{order.subtotal}'),('Delivery',f'₹{order.delivery_fee}'),('Order total',f'₹{order.total}')]
-    address=', '.join(str(order.address.get(k) or '') for k in ('line1','line2','city','state','country','pincode') if order.address.get(k))
-    return _document('ORDER SUMMARY — NOT A TAX INVOICE',[order.order_no,order.address.get('recipient_name',''),order.address.get('phone',''),address,'This summary does not confirm payment.'],rows)
+    from .presentation import order_summary_document
+    return invoice_pdf(order_summary_document(order))

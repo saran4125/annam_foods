@@ -98,11 +98,14 @@ def order_summary(request, reference, download=False):
     from apps.payments.views import guest_order
     from django.http import HttpResponse
     order=guest_order(request,reference)
+    from .receipts import receipt_state
+    state=receipt_state(order,reference)
+    if state['invoice_url']:
+        return redirect(state['download_url'] if download else state['invoice_url'])
     if download:
         from apps.billing.pdf import order_summary_pdf
         response=HttpResponse(order_summary_pdf(order),content_type='application/pdf')
         response['Content-Disposition']='attachment; filename="order-summary.pdf"'
         return response
-    from apps.billing.presentation import logo_url
-    theme=request.tenant.config.theme or {}
-    return render(request,'storefront/order_summary.html',{'order':order,'reference':reference,'summary_logo':logo_url(theme.get('billing_logo_url') or theme.get('logo_url','')),'adjustment':receipt_adjustment(order)})
+    from apps.billing.presentation import order_summary_document
+    return render(request,'storefront/order_summary.html',{'order':order,'reference':reference,'invoice':order_summary_document(order)})
