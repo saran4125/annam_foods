@@ -459,7 +459,7 @@ try {
     test('main receipt presentation keeps exact decimals and deduplicated snapshot addresses',function(){
         $invoice=['seller'=>['name'=>'Frozen seller','logo_url'=>'','gst_mode'=>'unregistered'],'buyer'=>['delivery_address'=>['line1'=>'Test street','line2'=>'TEST STREET','city'=>'Chennai','state'=>'Tamil Nadu','pincode'=>'600004','country'=>'India']],'lines'=>[['description'=>'Frozen dish','quantity'=>8,'unit_price'=>'15','taxable'=>'120','tax'=>'0','discount'=>'0']],'payment_mode'=>'manual','kind'=>'bill'];$before=$invoice;
         $bill=Annam\ReceiptPresentation::details($invoice,['payment_received'=>true,'payment_refunded'=>false,'settlement_reference'=>'fixture','amount_due'=>'0.00']);
-        check($bill['lines'][0]['unit_price']==='15.00'&&$bill['lines'][0]['amount']==='120.00','Receipt decimals differ from main');check($bill['address_lines']===['Test street','Chennai, Tamil Nadu, 600004'],'Receipt address differs from main');check($bill['payment_label']==='Manual payment'&&$invoice===$before,'Presentation changed frozen values');
+        check($bill['lines'][0]['unit_price']==='15.00'&&$bill['lines'][0]['amount']==='120.00','Receipt decimals differ from main');check($bill['address_lines']===['Test street','Chennai, Tamil Nadu, 600004, India'],'Receipt address differs from main');check($bill['payment_label']==='Manual payment'&&$invoice===$before,'Presentation changed frozen values');
         $invoice['payment_mode']='cod';$invoice['buyer']['delivery_address']['fulfilment']='Collection';$cod=Annam\ReceiptPresentation::details($invoice,['payment_received'=>false,'payment_refunded'=>false]);check($cod['cash_on_delivery']&&!$cod['payment_received']&&$cod['collection']&&in_array('Test street',$cod['address_lines'],true),'COD label or collection address lost');
     });
     test('saved display order survives partial edits and wins over category ordering',function()use($store,$resources){
@@ -597,7 +597,10 @@ try {
         $before=$sample;$payment=['payment_received'=>false,'payment_refunded'=>false,'amount_due'=>'589.98','settlement_reference'=>''];$bill=Annam\ReceiptPresentation::details($sample,$payment);
         check(count($bill['product_lines'])===3&&$bill['items_subtotal']==='549.98'&&$bill['delivery_amount']==='40.00','Delivery not separated correctly');
         $pdf=Annam\InvoicePdf::invoice($sample,$payment);check(str_starts_with($pdf,'%PDF-')&&preg_match_all('~/Type\s*/Page\b~',$pdf)===1,'Normal invoice spilled onto another page');
-        $invoice=$sample;ob_start();require ANNAM_ROOT.'/views/invoice-body.php';$html=ob_get_clean();check(str_contains($html,'<th scope="col">Quantity</th>')&&str_contains($html,'Same as shipping address')&&!str_contains($html,'CGST'),'Print columns or unregistered tax rows incorrect');
+        $invoice=$sample;ob_start();require ANNAM_ROOT.'/views/invoice-body.php';$html=ob_get_clean();check(str_contains($html,'<th scope="col">Quantity</th>')&&!str_contains($html,'Same as shipping address')&&!str_contains($html,'CGST'),'Print columns or unregistered tax rows incorrect');
+        check($bill['billing_address_lines']===$bill['address_lines'],'Shipping address not repeated in billing block');
+        $distinct=$sample;$distinct['buyer']['billing_address']="9 Billing Avenue\nThird floor\nChennai 600010";
+        $distinctDetails=Annam\ReceiptPresentation::details($distinct,$payment);check($distinctDetails['billing_address_lines']===['9 Billing Avenue','Third floor','Chennai 600010'],'Separate billing address not preferred');
         check($sample===$before,'Rendering changed frozen invoice');
         $sample['lines']=array_fill(0,60,['description'=>'Long invoice product with descriptive name','quantity'=>1,'unit_price'=>'100.00','taxable'=>'100.00','tax'=>'0.00','discount'=>'0.00','sac'=>'996331']);$sample['total']=$sample['taxable']='6000.00';$sample['amount_words']='Six Thousand Rupees Only';$payment['amount_due']='6000.00';$pdf=Annam\InvoicePdf::invoice($sample,$payment);check(preg_match_all('~/Type\s*/Page\b~',$pdf)>1,'Long invoice failed to paginate');
     });

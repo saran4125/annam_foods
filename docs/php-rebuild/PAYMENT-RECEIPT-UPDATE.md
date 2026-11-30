@@ -1,3 +1,21 @@
+# Full billing address and readable document spacing — 30 November 2026
+
+Invoices and website summaries now print the actual billing address rather than
+Same as shipping address. A separate saved billing address takes priority;
+otherwise the shipping address is repeated with the saved name/contact details.
+Address lines and country are rendered explicitly. Collection without an address
+is labelled collection, without inventing missing details.
+
+Increased line height, address/section spacing, item-cell padding and totals/payment
+spacing in browser screen/print, Python ReportLab and PHP TCPDF. The usual three-item
+example still fits one A4 page; longer invoices retain repeat headings and grouped
+totals. Frozen addresses, issued values, numbers and payment state are not rewritten.
+
+Validated address fallback/separate-address cases, privacy, native downloads,
+mobile/desktop screen and print, one-page normal PDFs and multi-page long invoices.
+
+---
+
 # Website documents share the billing invoice layout — 30 November 2026
 
 Website order summaries now use the billing document renderer: A4 header,

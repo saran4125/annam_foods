@@ -29,24 +29,26 @@ final class InvoicePdf {
                 $this->SetY(-13);$this->SetFont('dejavusans','',7);$this->Cell(0,4,$this->invoiceNumber.' · Page '.$this->getAliasNumPage(),0,0,'R');
             }
         };
-        $pdf->invoiceNumber=$invoice['number'];$pdf->SetPrintHeader(false);$pdf->SetPrintFooter(true);$pdf->SetCreator('Annam Foods');$pdf->SetTitle($bill['document_title'].' '.$invoice['number']);$pdf->SetMargins(10,10,10);$pdf->SetAutoPageBreak(true,23);$pdf->SetFont('dejavusans','',9);$pdf->SetTextColor(17,17,17);$pdf->AddPage();
+        $pdf->invoiceNumber=$invoice['number'];$pdf->SetPrintHeader(false);$pdf->SetPrintFooter(true);$pdf->SetCreator('Annam Foods');$pdf->SetTitle($bill['document_title'].' '.$invoice['number']);$pdf->SetMargins(10,10,10);$pdf->SetAutoPageBreak(true,23);$pdf->SetFont('dejavusans','',9);$pdf->setCellHeightRatio(1.5);$pdf->SetTextColor(17,17,17);$pdf->AddPage();
         $money=fn($value)=>'₹'.Money::signedDecimal(Money::signedParse((string)$value));$logo=self::logo((string)($bill['logo_url']??''));
         $business=($logo?'<img src="'.e($logo).'" width="100"><br>':'').'<b style="font-size:13pt">'.e($seller['name']).'</b><br>'.nl2br(e($seller['address']??'')).'<br>'.e($seller['state']??'').(!empty($seller['state_code'])?' · State code '.e($seller['state_code']):'');
         if(!empty($seller['gstin']))$business.='<br>GSTIN: '.e($seller['gstin']);if($bill['tagline'])$business.='<br><span style="font-size:8pt">'.e($bill['tagline']).'</span>';
         $meta='<b>'.($bill['is_summary']?'Order reference: ':'Invoice No: ').e($invoice['number']).'</b><br>'.($bill['is_summary']?'Order date: ':'Invoice date: ').e(date('d-m-Y',strtotime($invoice['issued_at'])));
         if($bill['is_summary'])$meta='<b>Order reference:<br>'.e($invoice['number']).'</b><br>Order date: '.e(date('d-m-Y',strtotime($invoice['issued_at'])));
         if($bill['is_credit']&&!empty($invoice['original_id']))$meta.='<br>Original bill: '.e($payment['original_number']??'');
-        $header='<table cellpadding="4" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%" style="font-size:9pt">'.$business.'</td><td width="24%" align="center"><b style="font-size:12pt">'.e($bill['document_title']).'</b>'.($bill['header_cod']?'<br><span style="font-size:11pt;background-color:#e5f2e9;color:#146936"><b> Cash on delivery </b></span>':'').'</td><td width="36%" align="right" style="font-size:8pt">'.$meta.'</td></tr></table>';
+        $header='<table cellpadding="6" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%" style="font-size:9pt">'.$business.'</td><td width="24%" align="center"><b style="font-size:12pt">'.e($bill['document_title']).'</b>'.($bill['header_cod']?'<br><span style="font-size:11pt;background-color:#e5f2e9;color:#146936"><b> Cash on delivery </b></span>':'').'</td><td width="36%" align="right" style="font-size:8pt">'.$meta.'</td></tr></table>';
         $shipping='<b>'.($bill['collection']?'Collection details':'Shipping address').'</b><br><b style="font-size:12pt">'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
-        if($bill['collection'])$shipping.='<br>Collection';if($bill['address_lines'])$shipping.='<br><b style="font-size:10pt">'.e(implode(', ',$bill['address_lines'])).'</b>';
+        if($bill['collection'])$shipping.='<br>Collection';if($bill['address_lines'])$shipping.='<br><b style="font-size:10pt">'.implode('<br>',array_map(__NAMESPACE__.'\\e',$bill['address_lines'])).'</b>';
         if($bill['delivery_date'])$shipping.='<br>'.($bill['collection']?'Collection':'Delivery').': '.e(date('d-m-Y',strtotime($bill['delivery_date'])));
-        $billing='<b>Billing address</b><br>';if(!empty($buyer['business_name']))$billing.='<b>'.e($buyer['business_name']).'</b><br>';
-        $billing.=!empty($buyer['billing_address'])?'<b style="font-size:10pt">'.nl2br(e($buyer['billing_address'])).'</b>':($bill['collection']&&!$bill['address_lines']?'Not separately provided':'Same as shipping address');
+        $billing='<b>Billing address</b><br>';
+        if(!empty($buyer['business_name'])||!empty($buyer['name']))$billing.='<b style="font-size:12pt">'.e(($buyer['business_name']??'')?:($buyer['name']??'')).'</b><br>';
+        if(!empty($buyer['phone']))$billing.=e($buyer['phone']).'<br>';
+        $billing.=$bill['billing_address_lines']?'<b style="font-size:10pt">'.implode('<br>',array_map(__NAMESPACE__.'\\e',$bill['billing_address_lines'])).'</b>':($bill['collection']?'Collection / takeaway':'Not provided');
         if(!empty($buyer['gstin']))$billing.='<br>GSTIN: '.e($buyer['gstin']);
         $order='<b>Order No:</b> '.e($buyer['order_no']??'');if(!empty($buyer['slot']))$order.='<br><b>Meal:</b> '.e($buyer['slot']);
-        $header.='<table cellpadding="5" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%">'.$shipping.'</td><td width="33%">'.$billing.'</td><td width="27%" align="right" style="font-size:8pt">'.$order.'</td></tr></table><br>';
+        $header.='<table cellpadding="8" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%">'.$shipping.'</td><td width="33%">'.$billing.'</td><td width="27%" align="right" style="font-size:8pt">'.$order.'</td></tr></table><br>';
         $pdf->writeHTML($header,true,false,true,false,'');
-        $html='<table border="1" cellpadding="5" width="100%"><thead><tr style="background-color:#f1f1f1;font-size:8pt"><th width="50%"><b>'.($bill['is_credit']?'Credited items':'Item').'</b></th><th width="12%" align="center"><b>Quantity</b></th><th width="19%" align="right"><b>Unit price</b></th><th width="19%" align="right"><b>Total</b></th></tr></thead><tbody>';
+        $html='<table border="1" cellpadding="8" width="100%"><thead><tr style="background-color:#f1f1f1;font-size:8pt"><th width="50%"><b>'.($bill['is_credit']?'Credited items':'Item').'</b></th><th width="12%" align="center"><b>Quantity</b></th><th width="19%" align="right"><b>Unit price</b></th><th width="19%" align="right"><b>Total</b></th></tr></thead><tbody>';
         foreach($bill['product_lines'] as $line){
             $description='<b style="font-size:11pt">'.e($line['description']).'</b>';
             if($bill['is_credit'])$description.='<br><span style="font-size:8pt">Original order: '.e($buyer['order_no']??'').'</span>';
@@ -62,7 +64,7 @@ final class InvoicePdf {
         if($bill['tax_registered'])foreach(['cgst','sgst','igst'] as $tax)$totals[]=[strtoupper($tax),$invoice[$tax]];
         if(Money::signedParse((string)$bill['summary_adjustment']))$totals[]=['Tax, discounts & rounding',$bill['summary_adjustment']];
         if(Money::signedParse((string)$invoice['round_off']))$totals[]=['Round off',$invoice['round_off']];
-        $totalHtml='<table cellpadding="3" width="100%">';foreach($totals as [$label,$value])$totalHtml.='<tr><td width="56%">'.e($label).'</td><td width="44%" align="right"><b>'.e($money($value)).'</b></td></tr>';
+        $totalHtml='<table cellpadding="5" width="100%">';foreach($totals as [$label,$value])$totalHtml.='<tr><td width="56%">'.e($label).'</td><td width="44%" align="right"><b>'.e($money($value)).'</b></td></tr>';
         $label=$bill['is_summary']?'Order total':($bill['is_credit']?'Credit total':($bill['payment_refunded']?'Original total':($bill['payment_received']?'Total paid':'Total payable')));
         $totalHtml.='<tr><td width="56%" style="border-top:0.5px solid #888;font-size:11pt"><b>'.e($label).'</b></td><td width="44%" align="right" style="border-top:0.5px solid #888;font-size:13pt"><b>'.e($money($invoice['total'])).'</b></td></tr></table>';
         $bottom='<table nobr="true" width="100%" cellpadding="0"><tr><td><table cellpadding="4" width="100%"><tr><td width="52%" style="font-size:8pt"><b>In words:</b> '.e($invoice['amount_words']).'</td><td width="48%">'.$totalHtml.'</td></tr></table>';
@@ -70,7 +72,7 @@ final class InvoicePdf {
         $text=$bill['header_cod']?'':((!$bill['is_credit']?'<b style="font-size:11pt">Mode of payment: '.e($bill['payment_label']).'</b><br>':'').'<b>'.e($status).'</b>');
         if($bill['issued_unpaid']&&!$bill['payment_received']&&!$bill['payment_refunded'])$text.=($text!==''?'<br>':'').'<b>Amount due: '.e($money($bill['amount_due'])).'</b>';
         if($bill['settlement_reference'])$text.='<br>'.($bill['is_credit']?'Reason':'Reference').': '.e($bill['settlement_reference']);
-        $bottom.='<table cellpadding="5" width="100%" style="border-top:0.5px solid #777;border-bottom:0.5px solid #777"><tr><td>'.$text.'</td></tr></table>';
+        $bottom.='<table cellpadding="8" width="100%" style="border-top:0.5px solid #777;border-bottom:0.5px solid #777"><tr><td>'.$text.'</td></tr></table>';
         if($buyer['courier_deferred']??false)$bottom.='<p style="font-size:8pt">Courier charges are payable separately after dispatch.</p>';
         if(($seller['gst_mode']??'')==='composition')$bottom.='<p style="font-size:8pt">Composition taxable person, not eligible to collect tax on supplies.</p>';
         if($bill['bank_rows']){$bottom.='<p><b>Bank details</b><br>';foreach($bill['bank_rows'] as [$label,$value])$bottom.='<b>'.e($label).':</b> '.e($value).'<br>';$bottom.='</p>';}
