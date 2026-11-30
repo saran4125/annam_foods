@@ -64,10 +64,12 @@ def receipt_details(invoice):
         value = str(address.get(key) or '').strip()
         if value and value.casefold() not in {line.casefold() for line in address_lines}:
             address_lines.append(value)
-    locality = ', '.join(str(address.get(key) or '').strip() for key in ('city', 'state', 'pincode')
+    locality = ', '.join(str(address.get(key) or '').strip() for key in ('city', 'state', 'pincode', 'country')
                          if str(address.get(key) or '').strip())
     if locality:
         address_lines.append(locality)
+    billing_address = str(buyer.get('billing_address') or '').strip()
+    billing_address_lines = [line.strip() for line in billing_address.splitlines() if line.strip()] if billing_address else list(address_lines)
     lines = []
     discount = Decimal('0')
     for line in invoice.lines:
@@ -104,7 +106,7 @@ def receipt_details(invoice):
     settlement=invoice.summary_payment if is_summary else invoice_payment(invoice)
     header_cod=invoice.payment_mode == PaymentMode.COD and not settlement['payment_received'] and not settlement['payment_refunded'] and invoice.kind != 'credit_note'
     return {**settlement, 'header_cod':header_cod, 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
-            'address_lines': address_lines, 'document_title':'ORDER SUMMARY' if is_summary else document_title, 'product_lines':product_lines,
+            'address_lines': address_lines, 'billing_address_lines':billing_address_lines, 'document_title':'ORDER SUMMARY' if is_summary else document_title, 'product_lines':product_lines,
             'is_summary':is_summary, 'summary_adjustment':getattr(invoice,'summary_adjustment',Decimal('0')),
             'summary_payment_label':getattr(invoice,'summary_payment_label',''),
             'items_subtotal':invoice.items_subtotal if is_summary else items_subtotal, 'delivery_amount':delivery_amount, 'delivery_line':delivery_line, 'bank_rows':bank_rows,

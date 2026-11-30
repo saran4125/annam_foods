@@ -31,7 +31,8 @@ def test_three_product_cod_download_is_one_a4_page_with_logo_columns_and_matchin
         assert html.count('Cash on delivery')==1 and 'af-header-badge' in html and 'payment pending' not in html
         assert page.images and abs(float(page.mediabox.width)-595.28)<1
         assert len(details['product_lines'])==3 and details['items_subtotal']==Decimal('549.98') and details['delivery_amount']==40
-        assert '<th scope="col">Quantity</th>' in html and 'Same as shipping address' in html
+        assert '<th scope="col">Quantity</th>' in html and 'Same as shipping address' not in html
+        assert details['billing_address_lines']==details['address_lines']
         assert 'CGST' not in html and 'GSTIN:' not in html and 'Original price' not in html
         invoice.refresh_from_db();order.refresh_from_db()
         assert (invoice.seller,invoice.buyer,invoice.lines,invoice.total)==before and order.payment_status=='cod_pending'
@@ -68,3 +69,24 @@ def test_unissued_summary_uses_invoice_layout_with_frozen_totals_and_no_number_a
         assert details['summary_adjustment']==-5 and details['items_subtotal']==Decimal('549.98')
         order.refresh_from_db()
         assert (Invoice.objects.count(),InvoiceSequence.objects.count(),order.items,order.total)==before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('separate',['','9 Billing Avenue\nThird floor\nChennai 600010'])
+def test_invoice_billing_block_prints_actual_address_and_preserves_issued_values(billing_order,separate):
+    tenant,order=billing_order
+    order.address={'line1':'12 Shipping Lane','line2':'Second floor','area':'Sample area','city':'Chennai','state':'Tamil Nadu','pincode':'600004','country':'India'}
+    order.buyer_gst={'billing_address':separate};order.save()
+    with tenant_context(tenant):
+        invoice=issue_bill(order);before=deepcopy((invoice.seller,invoice.buyer,invoice.lines,invoice.total))
+        details=receipt_details(invoice);html=render_to_string('billing/_invoice_body.html',{'invoice':invoice})
+        text=' '.join(' '.join(p.extract_text() for p in PdfReader(BytesIO(invoice_pdf(invoice))).pages).split())
+        assert 'Same as shipping address' not in html and 'Same as shipping address' not in text
+        if separate:
+            assert details['billing_address_lines']==separate.splitlines()
+            assert '9 Billing Avenue' in html and '9 Billing Avenue' in text
+            assert text.count('12 Shipping Lane')==1
+        else:
+            assert details['billing_address_lines']==details['address_lines']
+            assert html.count('12 Shipping Lane')==2 and text.count('12 Shipping Lane')==2
+        invoice.refresh_from_db();assert (invoice.seller,invoice.buyer,invoice.lines,invoice.total)==before

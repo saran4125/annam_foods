@@ -62,13 +62,13 @@ def invoice_pdf(invoice):
     bill=receipt_details(invoice);seller,buyer=invoice.seller,invoice.buyer
     normal=ParagraphStyle('invoice',fontName='AnnamReceipt',fontSize=9,leading=12,wordWrap='CJK')
     def para(text, *, bold=False, size=9, align=0):
-        style=ParagraphStyle('cell',parent=normal,fontName='AnnamReceiptBold' if bold else 'AnnamReceipt',fontSize=size,leading=size*1.35,alignment=align)
+        style=ParagraphStyle('cell',parent=normal,fontName='AnnamReceiptBold' if bold else 'AnnamReceipt',fontSize=size,leading=size*1.5,spaceAfter=2,alignment=align)
         return Paragraph(escape(str(text or '')).replace('\n','<br/>'),style)
     def money(value):return f'₹{Decimal(str(value)):.2f}'
     width=A4[0]-20*mm
     def table(rows, widths, *, grid=False, repeat=0):
         t=LongTable(rows,colWidths=widths,repeatRows=repeat,hAlign='LEFT')
-        styles=[('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),6),('RIGHTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),5),('BOTTOMPADDING',(0,0),(-1,-1),5)]
+        styles=[('VALIGN',(0,0),(-1,-1),'TOP'),('LEFTPADDING',(0,0),(-1,-1),6),('RIGHTPADDING',(0,0),(-1,-1),6),('TOPPADDING',(0,0),(-1,-1),6),('BOTTOMPADDING',(0,0),(-1,-1),6)]
         if grid:styles += [('GRID',(0,0),(-1,-1),.5,colors.HexColor('#888888')),('BACKGROUND',(0,0),(-1,0),colors.HexColor('#f1f1f1'))]
         t.setStyle(TableStyle(styles));return t
     seller_block=[];logo=_invoice_logo(bill['logo_url'])
@@ -91,11 +91,13 @@ def invoice_pdf(invoice):
     header=table([[seller_block,heading,meta]],[width*.40,width*.24,width*.36]);header.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.6,colors.grey)]))
     shipping=[para('Collection details' if bill['collection'] else 'Shipping address',bold=True),para(buyer.get('name'),bold=True,size=12),para(buyer.get('phone'))]
     if bill['collection']:shipping.append(para('Collection'))
-    if bill['address_lines']:shipping.append(para(', '.join(bill['address_lines']),bold=True,size=10))
+    if bill['address_lines']:shipping.extend(para(line,bold=True,size=10) for line in bill['address_lines'])
     if bill['delivery_date']:shipping.append(para(('Collection' if bill['collection'] else 'Delivery')+': '+bill['delivery_date'].strftime('%d-%m-%Y'),size=8))
     billing=[para('Billing address',bold=True)]
-    if buyer.get('business_name'):billing.append(para(buyer['business_name'],bold=True))
-    billing.append(para(buyer.get('billing_address') or ('Not separately provided' if bill['collection'] and not bill['address_lines'] else 'Same as shipping address'),bold=bool(buyer.get('billing_address')),size=10))
+    if buyer.get('business_name') or buyer.get('name'):billing.append(para(buyer.get('business_name') or buyer['name'],bold=True,size=12))
+    if buyer.get('phone'):billing.append(para(buyer['phone']))
+    if bill['billing_address_lines']:billing.extend(para(line,bold=True,size=10) for line in bill['billing_address_lines'])
+    else:billing.append(para('Collection / takeaway' if bill['collection'] else 'Not provided',size=10))
     if buyer.get('gstin'):billing.append(para('GSTIN: '+buyer['gstin']))
     order_meta=[para('Order No: '+str(buyer.get('order_no','')),bold=True,size=8,align=TA_RIGHT)]
     if buyer.get('slot'):order_meta.append(para('Meal: '+buyer['slot'],size=8,align=TA_RIGHT))
