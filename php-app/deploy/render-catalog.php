@@ -3,7 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli')exit(1);
 require dirname(__DIR__).'/src/bootstrap.php';
 $previewRoot=getenv('PREVIEW_DATA_ROOT')?:'/tmp/annam-php-preview';
-if(!in_array($previewRoot,['/tmp/annam-php-preview','/var/data/annam-php-preview'],true)||getenv('APP_ENV')!=='preview'||getenv('DATABASE_DSN')!=='sqlite:'.$previewRoot.'/annam.sqlite')throw new RuntimeException('Only the disposable preview may be seeded.');
+Annam\PreviewStorage::assertConfigured();
 // This provider-disabled disposable preview must have an explicit test route
 // through checkout. Never expose manual fallback in normal production checkout.
 if(getenv('PAYMENTS_ENABLED')!=='0'||getenv('MESSAGING_ENABLED')!=='0')throw new RuntimeException('Preview providers must remain disabled.');
@@ -38,4 +38,5 @@ $store->db->transaction(function()use($store,$resources){
   }
  }
 });
+if((getenv('PHP_PREVIEW_DATABASE')?:'sqlite')==='postgres')$store->db->rows('UPDATE php_preview_storage SET catalog_prepared=TRUE WHERE id=1');
 unlink($marker);echo "Reviewed public catalog and dated breakfast/lunch/dinner menus seeded. No live orders or customer history copied.\n";

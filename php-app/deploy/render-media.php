@@ -4,7 +4,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli')exit(1);
 require dirname(__DIR__).'/src/bootstrap.php';
 $previewRoot=getenv('PREVIEW_DATA_ROOT')?:'/tmp/annam-php-preview';
-if(!in_array($previewRoot,['/tmp/annam-php-preview','/var/data/annam-php-preview'],true)||getenv('APP_ENV')!=='preview'||getenv('DATABASE_DSN')!=='sqlite:'.$previewRoot.'/annam.sqlite')throw new RuntimeException('This restore is only for the temporary PHP preview.');
+Annam\PreviewStorage::assertConfigured();
 $store=new Annam\Store(new Annam\Database());
 Annam\Media::restore($store);
 $root=Annam\Media::root();$source=dirname(ANNAM_ROOT).'/media';$copied=0;
@@ -21,7 +21,7 @@ foreach(['brand','catalog','categories','menu','site'] as $folder){
 }
 // Only verified originals can fill empty catalog/category image fields.
 // This preserves non-empty owner uploads and the existing financial/customer data.
-$pdo=new PDO(getenv('DATABASE_DSN'),null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$pdo=new PDO(getenv('DATABASE_DSN'),getenv('DATABASE_USER')?:null,getenv('DATABASE_PASSWORD')?:null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $result=Annam\PublicMedia::apply($pdo,$root);
 Annam\Media::restore($store);
 echo json_encode(['public_images_restored'=>$copied]+$result,JSON_THROW_ON_ERROR).PHP_EOL;

@@ -1,3 +1,19 @@
+# Separate PostgreSQL storage for PHP testing — 30 November 2026
+
+Prepared an opt-in PostgreSQL startup path for an independent PHP test database.
+The existing Render SQLite manifest is unchanged. This branch must not be deployed
+until current test data is backed up and the dedicated Render connection is ready.
+See POSTGRES-TEST-STORAGE.md for the cutover checklist and current limitations.
+
+Startup preserves the database catalog marker across containers, refuses an
+unknown existing database and refuses a temporary fallback. Provider calls remain
+disabled. Uploaded media restores from database backups after container replacement.
+A local fresh-container rehearsal preserved the order, invoice number, payment
+state, stock count, admin login and exact uploaded image. Live Render setup and
+any current SQLite-to-PostgreSQL data import remain pending.
+
+---
+
 # Full billing address and readable document spacing — 30 November 2026
 
 Invoices and website summaries now print the actual billing address rather than

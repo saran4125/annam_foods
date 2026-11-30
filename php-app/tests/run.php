@@ -639,6 +639,14 @@ try {
         $input=$make();$input['phone']='919812345679';$input['zone_id']='collection';$o=$orders->staff($input,'tester');check($o['delivery_fee']==='0.00'&&$o['address']['fulfilment']==='Collection','Explicit collection did not stay free');
         check($orders->get($before['id'])['address']===$before['address'],'Old delivery address rewritten');
     });
+    test('PostgreSQL preview storage rejects Python databases and temporary fallback',function(){
+        $names=['APP_ENV','PAYMENTS_ENABLED','MESSAGING_ENABLED','PHP_PREVIEW_DATABASE','POSTGRES_DB','DATABASE_DSN','PREVIEW_DATA_ROOT'];$saved=[];foreach($names as $name)$saved[$name]=getenv($name);
+        try{
+            foreach(['APP_ENV'=>'preview','PAYMENTS_ENABLED'=>'0','MESSAGING_ENABLED'=>'0','PHP_PREVIEW_DATABASE'=>'postgres','POSTGRES_DB'=>'annam_php_test','DATABASE_DSN'=>'pgsql:host=localhost;dbname=annam_php_test;sslmode=require','PREVIEW_DATA_ROOT'=>'/tmp/annam-php-preview'] as $name=>$value)putenv($name.'='.$value);
+            Annam\PreviewStorage::assertConfigured();
+            foreach([['POSTGRES_DB','annam'],['DATABASE_DSN','sqlite:/tmp/annam-php-preview/annam.sqlite'],['PAYMENTS_ENABLED','1']] as [$name,$bad]){$good=getenv($name);putenv($name.'='.$bad);$rejected=false;try{Annam\PreviewStorage::assertConfigured();}catch(RuntimeException){$rejected=true;}check($rejected,'Unsafe preview storage accepted');putenv($name.'='.$good);}
+        }finally{foreach($saved as $name=>$value)putenv($value===false?$name:$name.'='.$value);}
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

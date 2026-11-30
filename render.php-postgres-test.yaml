@@ -1,0 +1,48 @@
+# PHP testing with a separately provisioned PostgreSQL database.
+# Configure secrets in Render; this file does not purchase a database.
+# Keep the existing APP_SECRET/SECRET_KEY/SECRETS_KEY and owner credentials.
+services:
+  - type: web
+    name: annam-foods-php-preview
+    runtime: docker
+    branch: php-rebuild
+    region: singapore
+    plan: free
+    dockerfilePath: ./Dockerfile.render-php
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: PHP_PREVIEW_DATABASE
+        value: postgres
+      - key: POSTGRES_DB
+        value: annam_php_test
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        value: "5432"
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: DATABASE_SSLMODE
+        value: require
+      - key: APP_ENV
+        value: preview
+      - key: APP_SECRET
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: SECRETS_KEY
+        sync: false
+      - key: STORE_SLUG
+        value: annam
+      - key: SEED_OWNER_USERNAME
+        value: annam-php-owner
+      - key: SEED_OWNER_PASSWORD
+        sync: false
+      - key: PAYMENTS_ENABLED
+        value: "0"
+      - key: MESSAGING_ENABLED
+        value: "0"
+      - key: REQUIRE_CRON
+        value: "0"
