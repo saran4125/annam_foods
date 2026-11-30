@@ -1,3 +1,21 @@
+# Website documents share the billing invoice layout — 30 November 2026
+
+Website order summaries now use the billing document renderer: A4 header,
+shipping/billing blocks, bold customer details, bordered Item/Quantity/Unit price/
+Total columns, delivery in totals and the centred green COD badge. Removed the
+old framed receipt and signatory layout. Frozen order totals and adjustments are
+preserved; rendering a pending summary allocates no invoice or invoice number.
+Issued invoice download/view links continue to use their immutable billing snapshot.
+Old summary URLs switch to that numbered invoice once available, after the same
+browser ownership and test-payment checks.
+
+Validation: native PDFs in both versions fit the three-product example on one A4
+page; Python summary screen/print pass mobile/desktop and one-page print checks.
+Guest downloads stay private, issued COD documents remain unpaid, and stale summary
+URLs resolve to the issued invoice rather than the old summary design.
+
+---
+
 # Explicit staff delivery choice and returning-customer area — 29 November 2026
 
 Manual/WhatsApp booking starts with Select delivery area. Staff must select a
