@@ -39,7 +39,7 @@ def test_receipt_uses_issued_logo_and_seller_after_branding_changes(billing_orde
 
 
 @pytest.mark.django_db
-def test_receipt_formats_delivery_and_billing_fields_without_internal_codes(billing_order):
+def test_receipt_formats_shipping_fields_without_internal_codes(billing_order):
     tenant, order = billing_order
     order.address = {'recipient_name': 'Actual Buyer', 'phone': '919888888888',
                      'line1': '<script>bad()</script>', 'line2': 'Triplicane', 'area': 'Triplicane',
@@ -51,8 +51,8 @@ def test_receipt_formats_delivery_and_billing_fields_without_internal_codes(bill
         data = receipt_details(invoice)
         html = render_to_string('billing/_invoice_body.html', {'invoice': invoice})
     assert data['address_lines'] == ['<script>bad()</script>', 'Triplicane', 'Chennai, Tamil Nadu, 600005']
-    assert html.count('Actual Buyer') == 2
-    assert html.count('919888888888') == 2
+    assert html.count('Actual Buyer') == 1
+    assert html.count('919888888888') == 1
     assert 'private@example.test' not in html
     assert '<script>bad()</script>' not in html
     assert '&lt;script&gt;' in html

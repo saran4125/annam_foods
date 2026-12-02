@@ -64,7 +64,7 @@ def test_unissued_summary_uses_invoice_layout_with_frozen_totals_and_no_number_a
         before=(Invoice.objects.count(),InvoiceSequence.objects.count(),order.items,order.total)
         doc=order_summary_document(order);details=receipt_details(doc)
         pages=PdfReader(BytesIO(order_summary_pdf(order))).pages;text=' '.join(' '.join(p.extract_text() for p in pages).split())
-        assert len(pages)==1 and all(value in text for value in ('ORDER SUMMARY','Quantity','Unit price','Shipping address','Billing address','584.98','-5.00','not a tax invoice'))
+        assert len(pages)==1 and all(value in text for value in ('ORDER SUMMARY','Quantity','Unit price','Shipping address','584.98','-5.00','not a tax invoice'))
         assert text.count('Cash on delivery')==1 and 'Invoice No:' not in text and 'Authorised signatory' not in text
         assert details['summary_adjustment']==-5 and details['items_subtotal']==Decimal('549.98')
         order.refresh_from_db()
@@ -73,7 +73,7 @@ def test_unissued_summary_uses_invoice_layout_with_frozen_totals_and_no_number_a
 
 @pytest.mark.django_db
 @pytest.mark.parametrize('separate',['','9 Billing Avenue\nThird floor\nChennai 600010'])
-def test_invoice_billing_block_prints_actual_address_and_preserves_issued_values(billing_order,separate):
+def test_invoice_shows_only_shipping_address_and_preserves_issued_values(billing_order,separate):
     tenant,order=billing_order
     order.address={'line1':'12 Shipping Lane','line2':'Second floor','area':'Sample area','city':'Chennai','state':'Tamil Nadu','pincode':'600004','country':'India'}
     order.buyer_gst={'billing_address':separate};order.save()
@@ -84,9 +84,9 @@ def test_invoice_billing_block_prints_actual_address_and_preserves_issued_values
         assert 'Same as shipping address' not in html and 'Same as shipping address' not in text
         if separate:
             assert details['billing_address_lines']==separate.splitlines()
-            assert '9 Billing Avenue' in html and '9 Billing Avenue' in text
-            assert text.count('12 Shipping Lane')==1
+            assert '9 Billing Avenue' not in html and '9 Billing Avenue' not in text
         else:
             assert details['billing_address_lines']==details['address_lines']
-            assert html.count('12 Shipping Lane')==2 and text.count('12 Shipping Lane')==2
+        assert html.count('12 Shipping Lane')==1 and text.count('12 Shipping Lane')==1
+        assert 'Billing address' not in html and 'Billing address' not in text
         invoice.refresh_from_db();assert (invoice.seller,invoice.buyer,invoice.lines,invoice.total)==before

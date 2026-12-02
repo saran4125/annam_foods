@@ -106,7 +106,8 @@ def test_pending_order_summary_is_private_and_allocates_no_invoice(client,kitche
     assert page.status_code==200 and b'not a tax invoice' in page.content
     assert pdf.status_code==200 and pdf.content.startswith(b'%PDF-')
     text=' '.join(' '.join(p.extract_text() for p in PdfReader(BytesIO(pdf.content)).pages).split())
-    assert all(value in text for value in ('ORDER SUMMARY','Shipping address','Billing address','Quantity','Unit price','Order total'))
+    assert all(value in text for value in ('ORDER SUMMARY','Shipping address','Quantity','Unit price','Order total'))
+    assert 'Billing address' not in text
     assert 'Authorised signatory' not in text and 'Invoice No:' not in text
     assert b'<th scope="col">Quantity</th>' in page.content
     assert Client().get(url+'summary/',HTTP_HOST=HOST).status_code==404

@@ -93,15 +93,10 @@ def invoice_pdf(invoice):
     if bill['collection']:shipping.append(para('Collection'))
     if bill['address_lines']:shipping.extend(para(line,bold=True,size=10) for line in bill['address_lines'])
     if bill['delivery_date']:shipping.append(para(('Collection' if bill['collection'] else 'Delivery')+': '+bill['delivery_date'].strftime('%d-%m-%Y'),size=8))
-    billing=[para('Billing address',bold=True)]
-    if buyer.get('business_name') or buyer.get('name'):billing.append(para(buyer.get('business_name') or buyer['name'],bold=True,size=12))
-    if buyer.get('phone'):billing.append(para(buyer['phone']))
-    if bill['billing_address_lines']:billing.extend(para(line,bold=True,size=10) for line in bill['billing_address_lines'])
-    else:billing.append(para('Collection / takeaway' if bill['collection'] else 'Not provided',size=10))
-    if buyer.get('gstin'):billing.append(para('GSTIN: '+buyer['gstin']))
+    if buyer.get('gstin'):shipping.append(para('GSTIN: '+buyer['gstin']))
     order_meta=[para('Order No: '+str(buyer.get('order_no','')),bold=True,size=8,align=TA_RIGHT)]
     if buyer.get('slot'):order_meta.append(para('Meal: '+buyer['slot'],size=8,align=TA_RIGHT))
-    addresses=table([[shipping,billing,order_meta]],[width*.40,width*.33,width*.27]);addresses.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]))
+    addresses=table([[shipping,order_meta]],[width*.70,width*.30]);addresses.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]))
     story=[header,Spacer(1,6),addresses,Spacer(1,10)]
     rows=[[para('Credited items' if bill['is_credit'] else 'Item',bold=True),para('Quantity',bold=True,size=8,align=TA_CENTER),para('Unit price',bold=True,align=TA_RIGHT),para('Total',bold=True,align=TA_RIGHT)]]
     for line in bill['product_lines']:
