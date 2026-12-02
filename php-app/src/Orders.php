@@ -29,6 +29,7 @@ final class Orders {
             $this->store->lock();
             if(!in_array($channel,['web','manual','whatsapp'],true)||!in_array($details['payment_method'],['online','manual','cod'],true))throw new HttpError(422,'Invalid order channel or payment method.');
             $existing=$this->store->db->one('SELECT id FROM orders_order WHERE tenant_id=? AND external_ref=?',[$this->store->id(),$external]);if($existing)return $this->get((int)$existing['id']);
+            CategoryOrders::validate($this->store,array_column($quote['lines'],'item_id'));
             $customer=$this->customer($details,$channel);$number='';
             for($i=0;$i<10;$i++){$number=strtoupper(substr($this->store->tenant['slug'],0,8)).'-'.date('Ymd').'-'.random_int(1000,9999);if(!$this->store->db->one('SELECT id FROM orders_order WHERE tenant_id=? AND order_no=?',[$this->store->id(),$number]))break;}
             $address=array_intersect_key($details,array_flip(['line1','line2','landmark','pincode','city','state','country','zone_id']));

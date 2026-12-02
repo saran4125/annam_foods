@@ -104,7 +104,8 @@
     "description": "TEXT",
     "image": "TEXT",
     "parent_id": "INTEGER",
-    "slug": "TEXT"
+    "slug": "TEXT",
+    "order_separately": "BOOLEAN"
   },
   "catalog_menuday": {
     "id": "INTEGER",

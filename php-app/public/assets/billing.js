@@ -20,14 +20,14 @@
   const lines = document.getElementById('order-lines');
   const note = document.getElementById('minimum-note');
   note.tabIndex=-1;note.setAttribute('role','alert');
-  let mealWarning='';
-  form.addEventListener('submit',event=>{if(mealWarning){event.preventDefault();note.focus();note.scrollIntoView({block:'center'});}});
+  let combinationWarning='';
+  form.addEventListener('submit',event=>{if(combinationWarning){event.preventDefault();note.focus();note.scrollIntoView({block:'center'});}});
   const totalForms = document.getElementById('id_lines-TOTAL_FORMS');
   const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value);
   const cents = value => Math.round(Number(value) * 100);
   const el = (tag, className, text) => { const node = document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; };
   function updateSummary() {
-    let subtotal=0;const mealKeys=new Set();
+    let subtotal=0;const mealKeys=new Set();const selected=[];
     const summary=document.getElementById('summary-items'); summary.replaceChildren();
     lines.querySelectorAll('[data-line]').forEach(row => {
       if(row.querySelector('[name$="-DELETE"]').checked) return;
@@ -35,6 +35,7 @@
       const qty=Number(row.querySelector('[name$="-quantity"]').value);
       const meal=row.querySelector('[name$="-meal"]')?.value;
       if(item && meal) mealKeys.add(meal);
+      if(item) selected.push(item);
       const amount=item && Number.isInteger(qty) && qty>0 && qty<=999 ? cents(item.price)*qty : 0;
       row.querySelector('[data-line-total]').textContent=item ? money(amount/100) : '—';
       subtotal+=amount;
@@ -49,10 +50,15 @@
     let warning = !zone.value ? 'Select a delivery area or collection / takeaway.' : '';
     if(area && subtotal<cents(area.minimum)) warning=`Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.`;
     if(area?.slot_keys?.length && [...mealKeys].some(key=>!area.slot_keys.includes(key))) warning='This delivery area does not serve every selected meal. Choose another area or change the items.';
-    mealWarning=mealKeys.has('dinner') && (mealKeys.has('breakfast') || mealKeys.has('lunch')) ? 'Dinner requires a separate order from Breakfast or Lunch. Shop products can be added to any meal.' : '';
+    combinationWarning=mealKeys.has('dinner') && (mealKeys.has('breakfast') || mealKeys.has('lunch')) ? 'Dinner requires a separate order from Breakfast or Lunch. Shop products can be added to any meal.' : '';
+    const exclusive=new Map();
+    for(const item of selected) for(const group of item.separate_order_groups || []) exclusive.set(String(group.id),group.name);
+    for(const [id,name] of exclusive) if(selected.some(item=>!(item.separate_order_groups || []).some(group=>String(group.id)===id))){
+      combinationWarning=`“${name}” must be ordered separately. Choose only products from this category, or place a separate order.`;break;
+    }
     if(zone.value==='courier' && [...mealKeys].some(key=>key!=='snacks')) warning='Courier delivery is available for shop products only.';
     zone.setCustomValidity(warning);
-    note.textContent=warning || mealWarning;
+    note.textContent=warning || combinationWarning;
   }
   function setupRow(row) {
     const select=row.querySelector('select');

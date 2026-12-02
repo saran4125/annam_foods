@@ -30,7 +30,7 @@ final class StaffBooking {
                 if(!in_array($meal,['breakfast','lunch','dinner','snacks','unclassified'],true)||($item['fulfilment']==='courier'&&$meal!=='snacks')||($item['fulfilment']==='scheduled'&&$assigned&&!in_array($meal,$assigned,true)))throw new HttpError(422,'Choose the correct food category for each item.');
                 $lineKey=$id.':'.$meal;$index=$lineIndexes[$lineKey]??count($lines);$quantity=isset($lineIndexes[$lineKey])?(int)$lines[$index]['quantity']+$q:$q;$line=Pricing::line($item,$quantity);$line['meal_key']=$meal;$line['meal_label']=ucfirst($meal);$lineIndexes[$lineKey]=$index;$lines[$index]=$line;if($meal!=='unclassified')$keys[]=$meal;
             }
-            if(!$lines||count($lines)>50)throw new HttpError(422,'Choose 1 to 50 items.');Delivery::combination($keys);
+            if(!$lines||count($lines)>50)throw new HttpError(422,'Choose 1 to 50 items.');CategoryOrders::validate($this->store,array_column($lines,'item_id'));Delivery::combination($keys);
             $subtotal=array_sum(array_map(fn($l)=>Money::parse($l['line_total']),$lines));$fee=0;$zone=[];$deferred=false;
             if($method==='courier'){
                 if(array_values(array_unique($keys))!==['snacks']||!$details['line1']||!$details['city'])throw new HttpError(422,'Courier orders require only Snacks, a delivery address and city.');

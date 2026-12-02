@@ -6,10 +6,11 @@ namespace Annam;
 final class Schema {
     public static function ensure(Database $db): void {
         Media::ensure($db);
-        if($db->isSqlite()){$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/sqlite-schema.sql'));if(!in_array('sort_priority',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows('ALTER TABLE catalog_menuitem ADD COLUMN sort_priority INTEGER NOT NULL DEFAULT 0');if(!in_array('display_positions',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows("ALTER TABLE catalog_menuitem ADD COLUMN display_positions TEXT NOT NULL DEFAULT '{}'");Inventory::ensure($db);return;}
+        if($db->isSqlite()){$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/sqlite-schema.sql'));if(!in_array('sort_priority',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows('ALTER TABLE catalog_menuitem ADD COLUMN sort_priority INTEGER NOT NULL DEFAULT 0');if(!in_array('display_positions',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows("ALTER TABLE catalog_menuitem ADD COLUMN display_positions TEXT NOT NULL DEFAULT '{}'");if(!in_array('order_separately',array_column($db->rows('PRAGMA table_info(catalog_menucategory)'),'name'),true))$db->rows('ALTER TABLE catalog_menucategory ADD COLUMN order_separately BOOLEAN NOT NULL DEFAULT 0');Inventory::ensure($db);return;}
         $db->transaction(function()use($db){
             $db->one("SELECT pg_advisory_xact_lock(hashtext('annam-php-parity-v2'))");
             foreach([
+                "ALTER TABLE catalog_menucategory ADD COLUMN IF NOT EXISTS order_separately boolean NOT NULL DEFAULT FALSE",
                 "ALTER TABLE payments_refund ADD COLUMN IF NOT EXISTS processed_at timestamptz",
                 "ALTER TABLE payments_paymentintent ADD COLUMN IF NOT EXISTS captured_at timestamptz",
                 "ALTER TABLE catalog_menuitem ADD COLUMN IF NOT EXISTS display_positions jsonb NOT NULL DEFAULT '{}'",

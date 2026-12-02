@@ -1,3 +1,19 @@
+# Category orders kept separate — 2 December 2026
+
+Categories now have an independent **Order separately** toggle in the list and
+edit form, default OFF. When ON, only products from that category (including
+subcategories) can share an order. Other products remain orderable separately.
+Website carts, final order creation and manual bookings enforce the rule; the
+booking summary explains conflicts without marking the delivery area invalid.
+Existing meal/date, delivery and stock rules continue to apply.
+
+The additive schema update supports PostgreSQL and SQLite and preserves orders.
+Render runs it on startup. For a manual installation, run
+`php bin/prepare-copy.php --confirm-test-copy` before serving updated code.
+Keep the existing database; do not replace it with a fresh sample.
+
+---
+
 # Shop add-ons, meal labels and download names — 2 December 2026
 
 Shop products now accompany any meal in staff bookings and website carts,

@@ -137,6 +137,7 @@ CREATE TABLE IF NOT EXISTS "catalog_catalogsyncrun" (
 );
 
 CREATE TABLE IF NOT EXISTS "catalog_menucategory" (
+  "order_separately" BOOLEAN NOT NULL DEFAULT 0,
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,
   "name" TEXT NOT NULL,
   "sort" INTEGER NOT NULL,

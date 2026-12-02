@@ -11,7 +11,7 @@ final class Resources {
             'defaults' => ['retailer_id' => null, 'tax_rate' => null, 'sac' => '', 'tags' => '[]', 'image' => '']],
         'categories' => ['table' => 'catalog_menucategory', 'title' => 'Categories', 'fields' => [
             'name' => 'Name|text', 'slug' => 'URL name|slug', 'description' => 'Description|textarea',
-            'active' => 'Show category|bool', 'sort' => 'Display order|int'], 'defaults' => ['parent_id' => null, 'image' => '']],
+            'order_separately'=>'Order separately|bool', 'active' => 'Show category|bool', 'sort' => 'Display order|int'], 'defaults' => ['parent_id' => null, 'image' => '']],
         'zones' => ['table' => 'delivery_deliveryzone', 'title' => 'Delivery areas', 'fields' => [
             'area_name' => 'Area name|text', 'pincode' => 'Pincode|pincode', 'delivery_fee' => 'Delivery charge (₹)|price',
             'min_order' => 'Minimum food value (₹)|price', 'slot_keys' => 'Meals served|slots', 'active' => 'Delivering|bool'], 'defaults' => []],
@@ -90,6 +90,7 @@ final class Resources {
         if($key==='slots'&&in_array(strtolower(trim((string)($input['key']??''))),['snack','snacks'],true))throw new HttpError(422,'Snacks are shop products, not a meal time.');
         $spec = self::definition($key);
         $existing = $id ? $this->get($key, $id) : [];
+        if($key==='categories'&&$id&&!array_key_exists('order_separately',$input))$input['order_separately']=$existing['order_separately']??false;
         $values = [];
         foreach ($spec['fields'] as $field => $definition) {
             [$label, $type] = explode('|', $definition);
@@ -144,9 +145,10 @@ final class Resources {
         if (!$keys) throw new HttpError(422, 'Select at least one meal for this delivery area.');
         return $keys;
     }
-    public function toggle(string $key, int $id): void {
+    public function toggle(string $key, int $id, ?string $requested=null): void {
         $spec = self::definition($key); $this->get($key, $id);
         $field = $key === 'pages' ? 'published' : 'active';
+        if($requested!==null){if($key!=='categories'||!in_array($requested,['active','order_separately'],true))throw new HttpError(422,'Choose a valid category switch.');$field=$requested;}
         $this->store->db->rows('UPDATE ' . $spec['table'] . ' SET ' . $field . '=NOT ' . $field . ' WHERE tenant_id=? AND id=?', [$this->store->id(), $id]);
     }
     public function deleteCategory(int $id):void {

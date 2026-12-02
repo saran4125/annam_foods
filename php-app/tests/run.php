@@ -676,6 +676,29 @@ try {
         expectError(fn()=>Annam\Delivery::combination(['dinner','lunch','snacks']),422);
         check(!str_contains(Annam\InvoicePdf::filename("Bad\r\n/Order"),"\r"),'Unsafe filename');
     });
+    test('category order separately switch protects carts and manual orders without changing other categories',function()use($store,$resources,$orders,$db){
+        $exclusive=$resources->save('categories',null,['name'=>'Festival Specials','slug'=>'festival-policy','active'=>'1','order_separately'=>'1']);
+        $normal=$resources->save('categories',null,['name'=>'Regular products','slug'=>'regular-policy','active'=>'1']);
+        $a=$resources->save('dishes',null,['name'=>'Festival Mix','category_id'=>$exclusive,'fulfilment'=>'courier','price'=>'50','active'=>'1','in_stock'=>'1']);
+        $b=$resources->save('dishes',null,['name'=>'Festival sweet','category_id'=>$exclusive,'fulfilment'=>'courier','price'=>'60','active'=>'1','in_stock'=>'1']);
+        $outside=$resources->save('dishes',null,['name'=>'Regular Mix','category_id'=>$normal,'fulfilment'=>'courier','price'=>'70','active'=>'1','in_stock'=>'1']);
+        Annam\CategoryOrders::validate($store,[$a,$b]);
+        check(!($resources->get('categories',$normal)['order_separately']??false),'Unrelated category changed');
+        foreach([[$a,$outside],[$outside,$a]] as [$first,$next]){unset($_SESSION['cart']);Cart::add($store,['item_id'=>$first]);$before=$_SESSION['cart'];expectError(fn()=>Cart::add($store,['item_id'=>$next]),422);check($_SESSION['cart']===$before,'Rejected add changed cart');}
+        $resources->toggle('categories',$exclusive,'order_separately');unset($_SESSION['cart']);Cart::add($store,['item_id'=>$a]);Cart::add($store,['item_id'=>$outside]);check(count(Cart::quote($store)['lines'])===2,'Switch off did not restore normal order');
+        $resources->toggle('categories',$exclusive,'order_separately');expectError(fn()=>Cart::quote($store),422);unset($_SESSION['cart']);
+        $make=function(array $ids)use($orders){$token=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();return $orders->staff(['token'=>$token,'name'=>'Category Booking','phone'=>'919345678901','zone_id'=>'collection','payment_method'=>'cod','booking_lines'=>array_map(fn($id)=>['item'=>$id,'quantity'=>1,'meal'=>'snacks'],$ids)],'tester');};
+        $before=(int)$db->one('SELECT COUNT(*) AS n FROM orders_order WHERE tenant_id=?',[$store->id()])['n'];expectError(fn()=>$make([$a,$outside]),422);check((int)$db->one('SELECT COUNT(*) AS n FROM orders_order WHERE tenant_id=?',[$store->id()])['n']===$before,'Invalid category order saved');
+        $same=$make([$a,$b]);check(count($same['items'])===2,'Same category order refused');
+        $dish=$resources->save('dishes',null,['name'=>'Festival meal','category_id'=>$exclusive,'fulfilment'=>'scheduled','price'=>'100','active'=>'1']);$token=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();$mixed=$orders->staff(['token'=>$token,'name'=>'Festival meal buyer','phone'=>'919345678902','zone_id'=>'collection','booking_lines'=>[['item'=>$dish,'quantity'=>1,'meal'=>'lunch'],['item'=>$a,'quantity'=>1,'meal'=>'snacks']]],'tester');check(count($mixed['items'])===2,'Same category meal and shop blocked');
+        $child=$resources->save('categories',null,['name'=>'Child specials','slug'=>'child-policy','active'=>'1']);$db->rows('UPDATE catalog_menucategory SET parent_id=? WHERE tenant_id=? AND id=?',[$exclusive,$store->id(),$child]);$db->rows('UPDATE catalog_menuitem SET category_id=? WHERE tenant_id=? AND id=?',[$child,$store->id(),$a]);Annam\CategoryOrders::validate($store,[$a,$b]);
+        $resources->toggle('categories',$child,'order_separately');expectError(fn()=>Annam\CategoryOrders::validate($store,[$a,$b]),422);$resources->toggle('categories',$child,'order_separately');
+        $resources->save('categories',$exclusive,['name'=>'Renamed Specials','slug'=>'festival-policy','active'=>'1']);check($resources->get('categories',$exclusive)['order_separately'],'Unrelated category edit reset policy');
+        expectError(fn()=>$resources->toggle('categories',$exclusive,'name'),422);
+        $catalog=Annam\CategoryOrders::groups($store,[$a,$b,$outside]);check(count($catalog[$a])===1&&$catalog[$outside]===[],'Policy catalog metadata incorrect');
+        $category=$resources->get('categories',$exclusive);$records=[$category+['total'=>2,'website'=>2]];$categories=$records;$scope='all';$query='';ob_start();require ANNAM_ROOT.'/views/categories.php';$html=ob_get_clean();check(str_contains($html,'name="field" value="order_separately"')&&str_contains($html,'Order separately: Renamed Specials'),'List policy switch missing');
+        $resources->toggle('categories',$exclusive,'order_separately');Annam\CategoryOrders::validate($store,[$a,$outside]);
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

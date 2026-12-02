@@ -173,7 +173,7 @@ final class Application {
         }
         if (preg_match('~^/manage/([a-z-]+)/(new|\d+)/(toggle|archive)/$~', $path, $match)) {
             if ($method !== 'POST') throw new HttpError(405, 'Use the action button.');
-            if ($match[3] === 'toggle') $resources->toggle($match[1], (int)$match[2]);
+            if ($match[3] === 'toggle') $resources->toggle($match[1], (int)$match[2],isset($_POST['field'])?(string)$_POST['field']:null);
             else $resources->removeFromSale($match[1], (int)$match[2]);
             redirect('/manage/' . $match[1] . '/');
         }
