@@ -598,7 +598,7 @@ try {
         check(count($bill['product_lines'])===3&&$bill['items_subtotal']==='549.98'&&$bill['delivery_amount']==='40.00','Delivery not separated correctly');
         $pdf=Annam\InvoicePdf::invoice($sample,$payment);check(str_starts_with($pdf,'%PDF-')&&preg_match_all('~/Type\s*/Page\b~',$pdf)===1,'Normal invoice spilled onto another page');
         $invoice=$sample;ob_start();require ANNAM_ROOT.'/views/invoice-body.php';$html=ob_get_clean();check(str_contains($html,'<th scope="col">Quantity</th>')&&!str_contains($html,'Same as shipping address')&&!str_contains($html,'CGST'),'Print columns or unregistered tax rows incorrect');
-        check($bill['billing_address_lines']===$bill['address_lines'],'Shipping address not repeated in billing block');
+        check(!str_contains($html,'Billing address')&&!str_contains($html,'af-billing-address'),'Billing block still displayed');
         $distinct=$sample;$distinct['buyer']['billing_address']="9 Billing Avenue\nThird floor\nChennai 600010";
         $distinctDetails=Annam\ReceiptPresentation::details($distinct,$payment);check($distinctDetails['billing_address_lines']===['9 Billing Avenue','Third floor','Chennai 600010'],'Separate billing address not preferred');
         check($sample===$before,'Rendering changed frozen invoice');

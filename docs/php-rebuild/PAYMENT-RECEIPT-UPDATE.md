@@ -1,3 +1,13 @@
+# Shipping address only on invoices — 2 December 2026
+
+Removed the separate billing-address block from invoice screen/print layouts and
+native PDF downloads. The shipping (or collection) details now use the available
+space beside the order number and meal. Buyer GSTIN remains visible where saved.
+Website order summaries share this layout. Stored addresses, issued invoice data,
+amounts and payment status are unchanged.
+
+---
+
 # Separate PostgreSQL storage for PHP testing — 30 November 2026
 
 Prepared an opt-in PostgreSQL startup path for an independent PHP test database.

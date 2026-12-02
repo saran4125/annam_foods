@@ -40,13 +40,9 @@ final class InvoicePdf {
         $shipping='<b>'.($bill['collection']?'Collection details':'Shipping address').'</b><br><b style="font-size:12pt">'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
         if($bill['collection'])$shipping.='<br>Collection';if($bill['address_lines'])$shipping.='<br><b style="font-size:10pt">'.implode('<br>',array_map(__NAMESPACE__.'\\e',$bill['address_lines'])).'</b>';
         if($bill['delivery_date'])$shipping.='<br>'.($bill['collection']?'Collection':'Delivery').': '.e(date('d-m-Y',strtotime($bill['delivery_date'])));
-        $billing='<b>Billing address</b><br>';
-        if(!empty($buyer['business_name'])||!empty($buyer['name']))$billing.='<b style="font-size:12pt">'.e(($buyer['business_name']??'')?:($buyer['name']??'')).'</b><br>';
-        if(!empty($buyer['phone']))$billing.=e($buyer['phone']).'<br>';
-        $billing.=$bill['billing_address_lines']?'<b style="font-size:10pt">'.implode('<br>',array_map(__NAMESPACE__.'\\e',$bill['billing_address_lines'])).'</b>':($bill['collection']?'Collection / takeaway':'Not provided');
-        if(!empty($buyer['gstin']))$billing.='<br>GSTIN: '.e($buyer['gstin']);
+        if(!empty($buyer['gstin']))$shipping.='<br>GSTIN: '.e($buyer['gstin']);
         $order='<b>Order No:</b> '.e($buyer['order_no']??'');if(!empty($buyer['slot']))$order.='<br><b>Meal:</b> '.e($buyer['slot']);
-        $header.='<table cellpadding="8" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%">'.$shipping.'</td><td width="33%">'.$billing.'</td><td width="27%" align="right" style="font-size:8pt">'.$order.'</td></tr></table><br>';
+        $header.='<table cellpadding="8" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="70%">'.$shipping.'</td><td width="30%" align="right" style="font-size:8pt">'.$order.'</td></tr></table><br>';
         $pdf->writeHTML($header,true,false,true,false,'');
         $html='<table border="1" cellpadding="8" width="100%"><thead><tr style="background-color:#f1f1f1;font-size:8pt"><th width="50%"><b>'.($bill['is_credit']?'Credited items':'Item').'</b></th><th width="12%" align="center"><b>Quantity</b></th><th width="19%" align="right"><b>Unit price</b></th><th width="19%" align="right"><b>Total</b></th></tr></thead><tbody>';
         foreach($bill['product_lines'] as $line){
