@@ -392,10 +392,32 @@ class SettingsForm(forms.Form):
 
 
 class BillingSettingsForm(StyledForm):
+    next_invoice_number = forms.IntegerField(required=False, min_value=1, max_value=2147483646,
+        label="Starting / next invoice number")
+    numbering_year = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.billing.services import financial_year, next_invoice_number
+        fy, number = financial_year(), next_invoice_number()
+        self.fields['numbering_year'].initial = fy
+        self.fields['next_invoice_number'].widget.attrs['placeholder'] = str(number)
+        preview = self.instance.number_format.format(prefix=self.instance.invoice_prefix, fy=fy, seq=number)
+        self.fields['next_invoice_number'].help_text = f"Next invoice: {preview}. Enter the number to start from for financial year {fy}. Leave blank to keep the current sequence. Existing invoices stay unchanged."
+
+    def save(self, commit=True):
+        profile = super().save(commit=False)
+        if not commit:
+            return profile
+        from apps.billing.services import save_billing_settings
+        profile.bill_timing = 'on_payment'
+        return save_billing_settings(profile, next_number=self.cleaned_data.get('next_invoice_number'),
+                                     numbering_year=self.cleaned_data.get('numbering_year'))
+
     class Meta:
         from apps.tenancy.models import BillingProfile
         model = BillingProfile
-        fields = ["legal_name", "address", "state", "state_code", "fssai_no", "invoice_prefix",
+        fields = ["legal_name", "address", "state", "state_code", "fssai_no", "invoice_prefix", "next_invoice_number",
                   "gst_mode", "gstin", "tax_rate", "sac", "prices_include_tax", "round_total",
                   "delivery_fee_taxable", "footer"]
         widgets = {"address": forms.Textarea(attrs={"rows": 3}), "footer": forms.Textarea(attrs={"rows": 2})}

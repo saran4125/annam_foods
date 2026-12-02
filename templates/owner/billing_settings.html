@@ -4,5 +4,5 @@
 {% block content %}<form method="post" class="o-form" novalidate>{% csrf_token %}
 {{ form.non_field_errors }}
 <section class="o-card"><p>Choose your GST status, rate and SAC / HSN as confirmed by your accountant. No tax is collected for unregistered or composition businesses. Inclusive prices should match the amount customers pay.</p>
-<div class="o-grid-form">{% for f in form %}{% include "owner/_field.html" %}{% endfor %}</div></section>
+<div class="o-grid-form">{% for f in form %}{% if f.is_hidden %}{{ f }}{% else %}{% include "owner/_field.html" %}{% endif %}{% endfor %}</div></section>
 <button class="o-btn o-btn-primary">Save billing settings</button></form>{% endblock %}

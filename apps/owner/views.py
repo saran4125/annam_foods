@@ -620,11 +620,13 @@ def billing_settings(request):
     profile = get_object_or_404(BillingProfile, tenant=request.tenant)
     form = forms.BillingSettingsForm(request.POST if request.method == "POST" else None, instance=profile)
     if request.method == "POST" and form.is_valid():
-        profile = form.save(commit=False)
-        profile.bill_timing = "on_payment"
-        profile.save()
-        messages.success(request, "Billing settings saved. These details will be used for future bills.")
-        return redirect("owner:billing_settings")
+        try:
+            form.save()
+        except ValueError as exc:
+            form.add_error('next_invoice_number', str(exc))
+        else:
+            messages.success(request, "Billing settings saved. These details will be used for future bills.")
+            return redirect("owner:billing_settings")
     return render(request, "owner/billing_settings.html", {"form": form})
 
 

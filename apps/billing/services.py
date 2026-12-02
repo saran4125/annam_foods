@@ -60,8 +60,44 @@ def _amount_words(amount):
     return result.title() + " Only"
 
 
+def next_invoice_number(*, day=None):
+    """Read the current year's next bill counter without reserving a number."""
+    from django.db.models import Max
+    fy = financial_year(day)
+    saved = InvoiceSequence.objects.filter(series=InvoiceSeries.BILL, financial_year=fy).values_list('next_no', flat=True).first() or 1
+    issued = Invoice.objects.filter(series=InvoiceSeries.BILL, financial_year=fy).aggregate(last=Max('sequence_no'))['last'] or 0
+    return max(saved, issued + 1)
+
+
+@transaction.atomic
+def save_billing_settings(profile, *, next_number=None, numbering_year=None):
+    """Save profile and an optional forward-only bill counter together."""
+    from apps.tenancy.context import get_current_tenant
+    if get_current_tenant().pk != profile.tenant_id:
+        raise ValueError('Choose billing settings from this store.')
+    Tenant.objects.select_for_update().get(pk=profile.tenant_id)
+    if next_number is not None:
+        fy = financial_year()
+        if numbering_year and numbering_year != fy:
+            raise ValueError('The financial year has changed. Reload billing settings before setting a number.')
+        if type(next_number) is not int or not 1 <= next_number <= 2147483646:
+            raise ValueError('Enter a positive whole invoice number.')
+        minimum = next_invoice_number()
+        if next_number < minimum:
+            raise ValueError(f'The next invoice number must be at least {minimum}. Numbers cannot be reused or moved backwards.')
+        number = profile.number_format.format(prefix=profile.invoice_prefix, fy=fy, seq=next_number)
+        if len(number) > 16:
+            raise ValueError('The invoice number would exceed 16 characters. Choose a smaller number or shorter prefix.')
+        if Invoice.objects.filter(number=number).exists():
+            raise ValueError('That invoice number has already been issued. Choose a higher number.')
+        InvoiceSequence.objects.update_or_create(series=InvoiceSeries.BILL, financial_year=fy, defaults={'next_no': next_number})
+    profile.save()
+    return profile
+
+
 def allocate_number(tenant, series=InvoiceSeries.BILL, *, day=None):
     """Allocate within an enclosing transaction; caller must create the invoice."""
+    Tenant.objects.select_for_update().get(pk=tenant.pk)
     fy = financial_year(day)
     try:
         sequence = InvoiceSequence.objects.select_for_update().get(series=series, financial_year=fy)
