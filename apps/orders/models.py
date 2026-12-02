@@ -59,6 +59,14 @@ class OrderSource(models.TextChoices):
     OWNER = "owner", "Owner"
 
 
+class OrderSequence(TenantOwnedModel):
+    """One continuous order-reference counter per store, across dates/channels."""
+    next_no = models.PositiveIntegerField(default=1)
+
+    class Meta(TenantOwnedModel.Meta):
+        constraints = [models.UniqueConstraint(fields=['tenant'], name='uniq_order_sequence_tenant')]
+
+
 class Customer(TenantOwnedModel):
     """Identified by phone. No passwords — guest checkout with an OTP."""
 

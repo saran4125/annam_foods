@@ -72,9 +72,9 @@ def test_an_order_totals_what_the_live_menu_says(kitchen, shop):
         assert order.item_count == 2
 
 
-def test_the_order_number_carries_the_tenant_and_date(kitchen, shop):
+def test_the_order_number_carries_the_tenant_and_continuous_sequence(kitchen, shop):
     with tenant_context(kitchen):
-        assert place(kitchen, shop).order_no.startswith("ANNAM-20260907-")
+        assert place(kitchen, shop).order_no == "ANNAM-00001"
 
 
 def test_placing_an_order_writes_its_first_event(kitchen, shop):

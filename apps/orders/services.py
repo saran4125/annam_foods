@@ -9,7 +9,6 @@ Failures raise typed errors the caller turns into a message. They are
 exceptions rather than return codes because an order that cannot be created
 must not be half-created.
 """
-import random
 from dataclasses import dataclass
 from datetime import date as date_cls
 from decimal import Decimal
@@ -61,15 +60,9 @@ class RequestedLine:
 
 
 def generate_order_number(tenant, on_date: date_cls | None = None) -> str:
-    """A customer-facing reference, e.g. ANNAM-20260907-4812.
-
-    Gaps are fine here — this is a reference, not an invoice series. Invoice
-    numbers must be gapless and are allocated separately, under a row lock,
-    which is why they wait for PostgreSQL.
-    """
-    on_date = on_date or timezone.localdate()
-    prefix = tenant.slug.upper()[:10]
-    return f"{prefix}-{on_date:%Y%m%d}-{random.randint(1000, 9999)}"
+    """Allocate a continuous reference, e.g. ANNAM-00051, across all dates."""
+    from .numbering import allocate_order_number
+    return allocate_order_number(tenant)
 
 
 def _priced_menu(delivery_date: date_cls, slot: Slot) -> dict:
@@ -270,8 +263,8 @@ def create_order(tenant, *, customer: Customer, requested, slot: Slot | None = N
         quote = checkout_totals(tenant, lines, delivery_fee)
         total, pricing = quote['total'], quote['pricing']
 
-    # order_no carries a random suffix, so a collision is possible but rare;
-    # retry rather than failing a customer's checkout over it.
+    # Keep allocation and creation together so failed/retried checkouts do not
+    # consume a reference. Concurrent retries can resolve to the existing order.
     for _ in range(5):
         try:
             with transaction.atomic():
