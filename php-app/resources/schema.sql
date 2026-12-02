@@ -3835,3 +3835,5 @@ ALTER TABLE ONLY public.tenancy_tenantuser
 --
 -- PostgreSQL database dump complete
 --
+
+CREATE TABLE IF NOT EXISTS public.orders_ordersequence (id bigserial PRIMARY KEY, tenant_id bigint NOT NULL UNIQUE REFERENCES public.tenancy_tenant(id) ON DELETE CASCADE, next_no integer NOT NULL DEFAULT 1 CHECK(next_no>=1));

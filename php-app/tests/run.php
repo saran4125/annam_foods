@@ -715,6 +715,22 @@ try {
         check($db->one('SELECT next_no FROM billing_invoicesequence WHERE tenant_id=? AND series=? AND financial_year=?',[$store->id(),'credit',$fy])===$credit,'Bill setting changed credit note series');
         $form_error='';ob_start();require ANNAM_ROOT.'/views/billing-settings.php';$html=ob_get_clean();check(str_contains($html,'name="next_invoice_number"')&&str_contains($html,'Leave blank to keep the current sequence'),'Start field missing from settings');
     });
+    test('continuous order references span sources dates retries and legacy upgrade without resetting another store',function()use($store,$db){
+        $oldNext=$db->one('SELECT next_no FROM orders_ordersequence WHERE tenant_id=?',[$store->id()]);$slug='seq-'.bin2hex(random_bytes(4));
+        $tenant=insert($db,'tenancy_tenant',['slug'=>$slug,'name'=>'Sequence test','primary_domain'=>'','status'=>'active','created_at'=>date('c')]);
+        foreach(['tenancy_tenantconfig','tenancy_billingprofile'] as $table){$copy=$db->one('SELECT * FROM '.$table.' WHERE tenant_id=?',[$store->id()]);unset($copy['id']);$copy['tenant_id']=$tenant;insert($db,$table,$copy);}
+        $oldSlug=getenv('STORE_SLUG');putenv('STORE_SLUG='.$slug);$testStore=new Store($db);putenv('STORE_SLUG='.$oldSlug);$orders=new Annam\Orders($testStore);$resources=new Resources($testStore);$prefix=strtoupper(substr($slug,0,10));
+        $item=$resources->save('dishes',null,['name'=>'Sequence shop item','fulfilment'=>'courier','price'=>'100','active'=>'1','in_stock'=>'1']);
+        $make=function(string $channel,string $token='')use($orders,$item){$token=$token?:bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();return $orders->staff(['token'=>$token,'name'=>'Sequence buyer','phone'=>'919345678999','channel'=>$channel,'zone_id'=>'collection','payment_method'=>'cod','booking_lines'=>[['item'=>$item,'quantity'=>1,'meal'=>'snacks']]],'tester');};
+        $legacy=$make('manual');check($legacy['order_no']===$prefix.'-00001','Fresh sequence did not start at 1');$db->rows('UPDATE orders_order SET order_no=? WHERE tenant_id=? AND id=?',['ANNAM-20261202-2700',$tenant,$legacy['id']]);$db->rows('DELETE FROM orders_ordersequence WHERE tenant_id=?',[$tenant]);
+        $token=bin2hex(random_bytes(16));$second=$make('manual',$token);$third=$make('whatsapp');check($second['order_no']===$prefix.'-00002'&&$third['order_no']===$prefix.'-00003','Legacy/source continuation failed');check($make('manual',$token)['id']===$second['id'],'Retry created another reference');
+        $quote=Annam\Pricing::totals([Annam\Pricing::line($testStore->item($item),1)],0,$testStore->profile())+['kind'=>'courier','zone'=>[],'slot'=>null,'date'=>null];$web=$orders->create($quote,['name'=>'Web sequence buyer','phone'=>'919345678998','payment_method'=>'cod','line1'=>'Test street','city'=>'Chennai','pincode'=>'600005'],'sequence-web','web');check($web['order_no']===$prefix.'-00004','Website did not share sequence');
+        check($orders->get((int)$legacy['id'])['order_no']==='ANNAM-20261202-2700','Existing reference changed');
+        $before=$db->one('SELECT next_no FROM orders_ordersequence WHERE tenant_id=?',[$tenant]);try{$db->transaction(function()use($make){$make('manual');throw new RuntimeException('Fixture rollback');});}catch(RuntimeException $e){check($e->getMessage()==='Fixture rollback','Unexpected failure');}check($db->one('SELECT next_no FROM orders_ordersequence WHERE tenant_id=?',[$tenant])===$before,'Failed order consumed reference');
+        $db->rows('UPDATE orders_order SET placed_at=? WHERE tenant_id=?',[date('c',strtotime('-2 days')),$tenant]);check($make('manual')['order_no']===$prefix.'-00005','Date change reset sequence');
+        $db->rows('UPDATE orders_order SET order_no=? WHERE tenant_id=? AND id=?',[$prefix.'-00100',$tenant,$web['id']]);$db->rows('DELETE FROM orders_ordersequence WHERE tenant_id=?',[$tenant]);check($make('manual')['order_no']===$prefix.'-00101','Imported sequence reference reused');
+        check($db->one('SELECT next_no FROM orders_ordersequence WHERE tenant_id=?',[$store->id()])===$oldNext,'Another store counter changed');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

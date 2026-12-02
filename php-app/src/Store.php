@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Annam;
 
 final class Store {
-    private const TABLES = ['tenancy_tenantsecrets','orders_customer','orders_address','orders_order','orders_orderevent',
+    private const TABLES = ['tenancy_tenantsecrets','orders_customer','orders_address','orders_order','orders_ordersequence','orders_orderevent',
         'billing_invoice','billing_invoicesequence','billing_invoicerequest',
         'orders_couriercharge','payments_courierpayment','payments_razorpayconnection','payments_paymentintent','payments_refund','payments_paymentevent',
         'messaging_outboundmessage','messaging_whatsappconversation','messaging_whatsappmessage',

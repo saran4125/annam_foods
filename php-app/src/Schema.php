@@ -10,6 +10,7 @@ final class Schema {
         $db->transaction(function()use($db){
             $db->one("SELECT pg_advisory_xact_lock(hashtext('annam-php-parity-v2'))");
             foreach([
+                "CREATE TABLE IF NOT EXISTS orders_ordersequence(id bigserial PRIMARY KEY,tenant_id bigint NOT NULL UNIQUE REFERENCES tenancy_tenant(id) ON DELETE CASCADE,next_no integer NOT NULL DEFAULT 1 CHECK(next_no>=1))",
                 "ALTER TABLE catalog_menucategory ADD COLUMN IF NOT EXISTS order_separately boolean NOT NULL DEFAULT FALSE",
                 "ALTER TABLE payments_refund ADD COLUMN IF NOT EXISTS processed_at timestamptz",
                 "ALTER TABLE payments_paymentintent ADD COLUMN IF NOT EXISTS captured_at timestamptz",

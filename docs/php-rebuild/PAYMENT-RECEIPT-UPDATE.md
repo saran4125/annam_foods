@@ -1,3 +1,18 @@
+# Continuous order numbers — 2 December 2026
+
+New website, manual and WhatsApp orders share one sequence: `ANNAM-00051`,
+`ANNAM-00052`, etc. It continues across dates and meals. The initial counter starts
+after existing orders or above imported sequential references. Existing order
+references and invoice snapshots are preserved. Retries keep the same reference;
+failed orders roll their counter allocation back. Invoice numbering is separate.
+
+Render applies the additive `orders_ordersequence` table automatically. Manual
+installations must run `php bin/prepare-copy.php --confirm-test-copy` before
+serving updated files. Keep the existing database; do not replace it. The SQLite
+schema and export preserve the counter too.
+
+---
+
 # Choose the next invoice number — 2 December 2026
 
 Billing settings now include **Starting / next invoice number**, with the current

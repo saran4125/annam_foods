@@ -619,5 +619,10 @@
     "name": "TEXT",
     "data": "BLOB",
     "created_at": "TIMESTAMP"
+  },
+  "orders_ordersequence": {
+    "id": "INTEGER",
+    "tenant_id": "INTEGER",
+    "next_no": "INTEGER"
   }
 }
