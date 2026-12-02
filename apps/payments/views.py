@@ -179,15 +179,16 @@ def customer_bill(request, reference):
 def customer_pdf(request, reference):
     from apps.billing.models import Invoice, InvoiceKind
     from apps.billing.pdf import invoice_pdf, test_receipt_pdf
+    from apps.billing.documents import document_filename
     order = guest_order(request, reference)
     intent = PaymentIntent.objects.filter(order=order).first()
     if intent and intent.mode == 'test':
         if intent.state != 'captured' or order.payment_status != 'paid':
             raise Http404
-        data, filename = test_receipt_pdf(order), 'TEST-receipt.pdf'
+        data, filename = test_receipt_pdf(order), document_filename(order.order_no, 'TEST-receipt')
     else:
         invoice = get_object_or_404(Invoice.objects.exclude(kind=InvoiceKind.CREDIT_NOTE), order=order)
-        data, filename = invoice_pdf(invoice), 'invoice.pdf'
+        data, filename = invoice_pdf(invoice), document_filename(order.order_no)
     response = HttpResponse(data, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response['X-Content-Type-Options'] = 'nosniff'

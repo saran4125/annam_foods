@@ -102,7 +102,7 @@ def invoice_pdf(invoice):
     for line in bill['product_lines']:
         description=[para(line['description'],bold=True,size=11)]
         if bill['is_credit']:description.append(para('Original order: '+str(buyer.get('order_no','')),size=8))
-        if line.get('sac'):description.append(para('SAC / HSN: '+str(line['sac']),size=8))
+        if line.get('meal_label'):description.append(para(line['meal_label'],size=9))
         if line['discount_amount']:description.append(para('Discount: '+money(line['discount_amount']),size=8))
         if bill['tax_registered']:description.append(para(f"Taxable: {money(line['taxable'])} · GST {line['tax_rate']}%: {money(line['tax'])}",size=8))
         rows.append([description,para(line['quantity'],bold=True,size=12,align=TA_CENTER),para(money(line['unit_price']),size=10,align=TA_RIGHT),para(money(line['amount']),size=10,align=TA_RIGHT)])

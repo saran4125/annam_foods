@@ -23,8 +23,8 @@ from apps.delivery.services import zones_for_pincode
 SESSION_KEY = "cart"
 MAX_LINE_QUANTITY = 99
 
-# A delivery-date cart may combine Breakfast, Lunch and Snacks. Dinner stays
-# separate. A Snacks-only courier cart has no scheduled delivery date.
+# Shop products may accompany any meal. Dinner stays separate from Breakfast
+# and Lunch. A shop-only courier cart has no scheduled delivery date.
 MEAL = "meal"
 COURIER = "courier"
 
@@ -212,6 +212,10 @@ class Cart:
         Called by the purchase service once an order is actually being built.
         Browsing the menu never calls this — reading a page must not delete a
         customer's cart (`FIX-05`)."""
+        if self.is_courier:
+            slots = self._data.setdefault("line_slots", {})
+            for key in self.items:
+                slots.setdefault(key, "snacks")
         self._data["kind"] = MEAL
         self._data["slot_key"] = slot_key
         self._data["delivery_date"] = delivery_date

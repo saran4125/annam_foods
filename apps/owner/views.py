@@ -672,7 +672,8 @@ def bill_detail(request, pk):
         from django.http import HttpResponse
         from apps.billing.pdf import invoice_pdf
         response=HttpResponse(invoice_pdf(invoice),content_type='application/pdf')
-        response['Content-Disposition']='attachment; filename="invoice.pdf"'
+        from apps.billing.documents import document_filename
+        response['Content-Disposition']=f'attachment; filename="{document_filename(invoice.buyer.get("order_no") or invoice.number)}"'
         response['Cache-Control']='private, no-store'
         return response
     return render(request, "owner/bill.html", {"invoice": invoice})

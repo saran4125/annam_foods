@@ -3,7 +3,7 @@ from decimal import Decimal
 from dataclasses import dataclass
 from .services import zones_for_pincode
 
-DINNER_MESSAGE = 'Dinner cannot be combined with other food categories. Please place a separate order for Dinner.'
+DINNER_MESSAGE = 'Dinner cannot be combined with Breakfast or Lunch. Please place a separate order for Dinner.'
 BREAKFAST_MESSAGE = 'Breakfast delivery is not available for your pincode.'
 BREAKFAST_DINNER_MESSAGE = 'Breakfast and Dinner delivery services are not available for your pincode.'
 SNACKS_ONLY_MESSAGE = 'Only Snacks delivery is available for your pincode. Breakfast, Lunch, and Dinner delivery services are not available.'
@@ -12,7 +12,7 @@ COURIER_NOTICE = 'Please note that courier charges are not included in the curre
 
 def validate_combination(keys):
     from apps.orders.services import OrderError
-    keys = set(keys)
+    keys = set(keys) - {'snacks'}
     if 'dinner' in keys and keys != {'dinner'}:
         raise OrderError(DINNER_MESSAGE)
 

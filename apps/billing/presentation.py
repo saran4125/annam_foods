@@ -72,8 +72,14 @@ def receipt_details(invoice):
     billing_address_lines = [line.strip() for line in billing_address.splitlines() if line.strip()] if billing_address else list(address_lines)
     lines = []
     discount = Decimal('0')
-    for line in invoice.lines:
+    from .documents import MEAL_LABELS, line_meal_key
+    source_lines = []
+    if getattr(invoice, 'order_id', None) and any('meal_key' not in line for line in invoice.lines):
+        source_lines = invoice.order.items
+    for index, line in enumerate(invoice.lines):
         entry = dict(line)
+        source = source_lines[index] if index < len(source_lines) and source_lines[index].get('name') == line.get('description') else {}
+        entry['meal_label'] = MEAL_LABELS.get(line_meal_key(line, line_meal_key(source)), '')
         entry['amount'] = Decimal(str(line['taxable'])) + Decimal(str(line['tax']))
         entry['discount_amount'] = Decimal(str(line.get('discount', '0')))
         discount += entry['discount_amount']
@@ -136,7 +142,7 @@ def order_summary_document(order):
            'delivery_date':order.delivery_date.isoformat() if order.delivery_date else '',
            **{key:order.buyer_gst.get(key,'') for key in ('business_name','billing_address','gstin')}}
     lines=[{'description':line['name'],'quantity':line['quantity'],'unit_price':line['unit_price'],
-            'taxable':line['line_total'],'tax':'0','discount':'0','sac':line.get('sac','')} for line in order.items]
+            'taxable':line['line_total'],'tax':'0','discount':'0','sac':line.get('sac',''),'meal_key':line.get('meal_key',line.get('meal_label',''))} for line in order.items]
     lines.append({'description':'Delivery fee','quantity':1,'unit_price':str(order.delivery_fee),
                   'taxable':str(order.delivery_fee),'tax':'0','discount':'0','sac':''})
     paid=order.payment_status=='paid';refunded=order.payment_status=='refunded'

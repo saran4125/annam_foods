@@ -42,6 +42,7 @@ def test_paid_manual_customer_gets_snapshot_pdf_and_browser_bound_refresh(client
     state = client.get(url+'status/', HTTP_HOST=HOST).json()
     pdf = client.get(state['download_url'], HTTP_HOST=HOST)
     assert pdf['Content-Type'] == 'application/pdf' and pdf.content.startswith(b'%PDF-')
+    assert pdf['Content-Disposition']==f'attachment; filename="Invoice_{invoice.buyer["order_no"]}.pdf"'
     from pypdf import PdfReader
     text = '\n'.join(page.extract_text() for page in PdfReader(BytesIO(pdf.content)).pages)
     assert invoice.number in text and 'Customer One' in text and '260.00' in text

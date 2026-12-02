@@ -173,7 +173,9 @@ def issue_bill(order, *, gst_details=None, force=False, allow_unpaid=False):
             cgst = Decimal("0") if interstate else (tax / 2).quantize(CENT, rounding=ROUND_HALF_UP)
             sgst = Decimal("0") if interstate else tax - cgst
             igst = tax if interstate else Decimal("0")
-            snapshots.append({"description": line["name"], "sac": line.get("sac") or (item.sac if item and item.sac else profile.sac),
+            from .documents import line_meal_key
+            meal = line_meal_key(line, "snacks" if item and item.fulfilment == "courier" else (order.slot.key if order.slot_id else ""))
+            snapshots.append({"meal_key": meal, "description": line["name"], "sac": line.get("sac") or (item.sac if item and item.sac else profile.sac),
                               "quantity": quantity, "unit_price": line["unit_price"],
                               "discount": str(discount), "taxable": str(taxable), "tax_rate": str(rate), "tax": str(tax),
                               "cgst": str(cgst), "sgst": str(sgst), "igst": str(igst)})

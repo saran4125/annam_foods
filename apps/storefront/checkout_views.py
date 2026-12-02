@@ -105,7 +105,8 @@ def order_summary(request, reference, download=False):
     if download:
         from apps.billing.pdf import order_summary_pdf
         response=HttpResponse(order_summary_pdf(order),content_type='application/pdf')
-        response['Content-Disposition']='attachment; filename="order-summary.pdf"'
+        from apps.billing.documents import document_filename
+        response['Content-Disposition']=f'attachment; filename="{document_filename(order.order_no, "Order-summary")}"'
         return response
     from apps.billing.presentation import order_summary_document
     return render(request,'storefront/order_summary.html',{'order':order,'reference':reference,'invoice':order_summary_document(order)})

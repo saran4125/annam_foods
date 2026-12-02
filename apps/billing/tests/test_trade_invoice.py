@@ -90,3 +90,33 @@ def test_invoice_shows_only_shipping_address_and_preserves_issued_values(billing
         assert html.count('12 Shipping Lane')==1 and text.count('12 Shipping Lane')==1
         assert 'Billing address' not in html and 'Billing address' not in text
         invoice.refresh_from_db();assert (invoice.seller,invoice.buyer,invoice.lines,invoice.total)==before
+
+
+@pytest.mark.django_db
+def test_meal_labels_are_frozen_per_invoice_line_and_shop_has_no_label(billing_order):
+    tenant,order=billing_order
+    order.items=[{'name':'Idly','quantity':1,'unit_price':'100.00','line_total':'100.00','meal_key':key} for key in ('breakfast','dinner','snacks')]
+    order.subtotal=300;order.delivery_fee=0;order.total=300;order.save()
+    with tenant_context(tenant):
+        invoice=issue_bill(order);before=deepcopy(invoice.lines)
+        assert [line['meal_key'] for line in invoice.lines]==['breakfast','dinner','snacks']
+        details=receipt_details(invoice)
+        assert [line['meal_label'] for line in details['product_lines']]==['Breakfast','Dinner','']
+        html=render_to_string('billing/_invoice_body.html',{'invoice':invoice})
+        text=' '.join(p.extract_text() for p in PdfReader(BytesIO(invoice_pdf(invoice))).pages)
+        assert html.count('af-item-meal')==2 and 'Breakfast' in text and 'Dinner' in text
+        assert 'SAC / HSN' not in html and 'SAC / HSN' not in text
+        order.items=[{**line,'meal_key':'lunch'} for line in order.items];order.save()
+        assert [line['meal_label'] for line in receipt_details(invoice)['product_lines']]==['Breakfast','Dinner','']
+        invoice.refresh_from_db();assert invoice.lines==before
+        # Older invoices can use the already-saved order line metadata without rewriting the bill.
+        invoice.lines=[{k:v for k,v in line.items() if k!='meal_key'} for line in invoice.lines]
+        invoice.order=order
+        assert [line['meal_label'] for line in receipt_details(invoice)['product_lines']]==['Lunch']*3
+
+
+def test_document_filename_uses_safe_order_reference():
+    from apps.billing.documents import document_filename
+    assert document_filename('ANNAM-20261202-1234')=='Invoice_ANNAM-20261202-1234.pdf'
+    assert document_filename('','Order-summary')=='Order-summary_order.pdf'
+    assert '\r' not in document_filename('bad\r\nname/123') and '/' not in document_filename('bad/name')

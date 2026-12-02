@@ -62,7 +62,7 @@ def test_breakfast_lunch_and_snacks_combine_same_product_separately_with_one_are
         assert len([line for line in bill.lines if line['description']=='Delivery fee'])==1
 
 
-@pytest.mark.parametrize('first,second',[('breakfast','dinner'),('lunch','dinner'),('snacks','dinner'),('dinner','breakfast'),('dinner','lunch'),('dinner','snacks')])
+@pytest.mark.parametrize('first,second',[('breakfast','dinner'),('lunch','dinner'),('dinner','breakfast'),('dinner','lunch')])
 def test_dinner_rejects_every_other_meal_with_exact_message(client,kitchen,menu,meals,first,second):
     _,day=meals;add(client,menu,first,day);response=add(client,menu,second,day)
     page=client.get('/cart/',HTTP_HOST=HOST)
@@ -307,3 +307,28 @@ def test_staff_cannot_relabel_packed_snacks_as_breakfast(kitchen,menu,meals):
         item=MenuItem.objects.create(name='Packed snack',fulfilment='courier',price=200)
         with pytest.raises(ValueError,match='must use the Snacks'):
             create_staff_order(kitchen,fulfilment_method='collection',name='Buyer',phone='919999999999',channel='manual',payment_mode='manual',requested=[(item.pk,1,'breakfast')],token='wrong-category',actor='test')
+
+
+@pytest.mark.parametrize('meal',['breakfast','lunch','dinner'])
+@pytest.mark.parametrize('shop_first',[False,True])
+def test_real_shop_products_join_each_meal_in_either_selection_order(client,kitchen,menu,meals,meal,shop_first):
+    _,day=meals
+    with tenant_context(kitchen):
+        shop=MenuItem.objects.create(name='Packed Mix',price='180',fulfilment='courier',active=True,in_stock=True)
+        zone=DeliveryZone.objects.create(pincode='600005',area_name='Triplicane',delivery_fee='10',slot_keys=['breakfast','lunch','dinner','snacks'])
+    def add_shop():
+        return client.post('/cart/add/',{'item_id':shop.pk,'delta':1,'kind':'shop'},HTTP_HOST=HOST)
+    if shop_first:add_shop();add(client,menu,meal,day)
+    else:add(client,menu,meal,day);add_shop()
+    page=client.get('/cart/',HTTP_HOST=HOST)
+    assert page.context['cart'].count==2
+    assert set(page.context['cart'].slot_keys)=={meal,'snacks'}
+    from apps.storefront.checkout import checkout_quote
+    with tenant_context(kitchen):
+        quote=checkout_quote(kitchen,page.context['cart'],{'pincode':'600005','zone_id':zone.pk,'country':'India'})
+        assert quote['delivery_fee']==10 and quote['subtotal']==300 and quote['total']==310
+        from apps.billing.services import create_staff_order
+        order=create_staff_order(kitchen,name='Buyer',phone='919999999999',channel='manual',payment_mode='cod',
+            requested=[(menu['item'].pk,1,meal),(shop.pk,1,'snacks')],token=f'staff-{meal}-{shop_first}',actor='test',zone=zone,address='Local street',delivery_date=day)
+        assert order.delivery_fee==10 and order.total==310
+        assert {line['meal_key'] for line in order.items}=={meal,'snacks'}

@@ -120,7 +120,7 @@ def add_courier_item(cart, tenant, *, item_id: int, delta: int):
     """Add or remove one shop (courier) item.
 
     Courier goods have no slot or delivery day; they are on sale while the
-    item is active. A shop item never joins a meal cart, or the reverse.
+    item is active. Shop products can accompany any scheduled meal.
     """
     if not tenant.can_take_orders:
         return PAUSED

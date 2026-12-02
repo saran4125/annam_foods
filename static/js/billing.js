@@ -18,6 +18,10 @@
   }
   const items = new Map(catalog.map(item => [String(item.id), item]));
   const lines = document.getElementById('order-lines');
+  const note = document.getElementById('minimum-note');
+  note.tabIndex=-1;note.setAttribute('role','alert');
+  let mealWarning='';
+  form.addEventListener('submit',event=>{if(mealWarning){event.preventDefault();note.focus();note.scrollIntoView({block:'center'});}});
   const totalForms = document.getElementById('id_lines-TOTAL_FORMS');
   const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value);
   const cents = value => Math.round(Number(value) * 100);
@@ -45,10 +49,10 @@
     let warning = !zone.value ? 'Select a delivery area or collection / takeaway.' : '';
     if(area && subtotal<cents(area.minimum)) warning=`Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.`;
     if(area?.slot_keys?.length && [...mealKeys].some(key=>!area.slot_keys.includes(key))) warning='This delivery area does not serve every selected meal. Choose another area or change the items.';
-    if(mealKeys.has('dinner') && mealKeys.size>1) warning='Dinner requires a separate order.';
+    mealWarning=mealKeys.has('dinner') && (mealKeys.has('breakfast') || mealKeys.has('lunch')) ? 'Dinner requires a separate order from Breakfast or Lunch. Shop products can be added to any meal.' : '';
     if(zone.value==='courier' && [...mealKeys].some(key=>key!=='snacks')) warning='Courier delivery is available for shop products only.';
     zone.setCustomValidity(warning);
-    document.getElementById('minimum-note').textContent=warning;
+    note.textContent=warning || mealWarning;
   }
   function setupRow(row) {
     const select=row.querySelector('select');
