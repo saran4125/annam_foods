@@ -4,6 +4,10 @@ namespace Annam;
 
 /** All amounts and legal details come from the issued immutable snapshot. */
 final class InvoicePdf {
+    public static function filename(string $reference,string $prefix='Invoice'):string {
+        $safe=substr(trim(preg_replace('/[^A-Za-z0-9_-]+/','-',$reference),'-_'),0,120)?:'order';
+        return $prefix.'_'.$safe.'.pdf';
+    }
     private static function logo(string $source):?string {
         if($source==='/static/branding/annam-bill-logo.png')$source='/media/brand/annam-bill-logo.png';
         $file=Media::file($source)??Media::file('brand/annam-bill-logo.png');
@@ -48,7 +52,7 @@ final class InvoicePdf {
         foreach($bill['product_lines'] as $line){
             $description='<b style="font-size:11pt">'.e($line['description']).'</b>';
             if($bill['is_credit'])$description.='<br><span style="font-size:8pt">Original order: '.e($buyer['order_no']??'').'</span>';
-            if(!empty($line['sac']))$description.='<br><span style="font-size:8pt">SAC / HSN: '.e($line['sac']).'</span>';
+            if(!empty($line['meal_label']))$description.='<br><span style="font-size:9pt">'.e($line['meal_label']).'</span>';
             if($line['discount_amount'])$description.='<br><span style="font-size:8pt">Discount: '.e($money(Money::decimal($line['discount_amount']))).'</span>';
             if($bill['tax_registered'])$description.='<br><span style="font-size:8pt">Taxable: '.e($money($line['taxable'])).' · GST '.e($line['tax_rate']).'%: '.e($money($line['tax'])).'</span>';
             $html.='<tr nobr="true"><td width="50%">'.$description.'</td><td width="12%" align="center"><b style="font-size:12pt">'.e($line['quantity']).'</b></td><td width="19%" align="right">'.e($money($line['unit_price'])).'</td><td width="19%" align="right">'.e($money($line['amount'])).'</td></tr>';
@@ -81,7 +85,7 @@ final class InvoicePdf {
         $profile=$store?->db->one('SELECT * FROM tenancy_billingprofile WHERE tenant_id=?',[$store->id()])??[];
         $seller=array_replace($profile,['name'=>$profile['legal_name']??$store?->name()??'Annam Foods','gst_mode'=>'unregistered','tagline'=>$store?->config['tagline']??'','logo_url'=>$store?->config['theme']['billing_logo_url']??($store?->logo()??'')]);
         $buyer=['name'=>$order['address']['recipient_name']??'','phone'=>$order['address']['phone']??'','delivery_address'=>$order['address'],'delivery_date'=>$order['delivery_date']??'','order_no'=>$order['order_no'],'slot'=>implode(' + ',array_map('ucfirst',array_unique(array_filter(array_column($order['items'],'meal_key')))))] + ($order['buyer_gst']??[]);
-        $lines=[];foreach($order['items'] as $line)$lines[]=['description'=>$line['name'],'quantity'=>$line['quantity'],'unit_price'=>$line['unit_price'],'taxable'=>$line['line_total'],'tax'=>'0.00','discount'=>'0.00','sac'=>$line['sac']??''];
+        $lines=[];foreach($order['items'] as $line)$lines[]=['description'=>$line['name'],'quantity'=>$line['quantity'],'unit_price'=>$line['unit_price'],'taxable'=>$line['line_total'],'tax'=>'0.00','discount'=>'0.00','sac'=>$line['sac']??'','meal_key'=>$line['meal_key']??''];
         $lines[]=['description'=>'Delivery fee','quantity'=>1,'unit_price'=>$order['delivery_fee'],'taxable'=>$order['delivery_fee'],'tax'=>'0.00','discount'=>'0.00','sac'=>''];
         $paid=$order['payment_status']==='paid';$refunded=$order['payment_status']==='refunded';
         $document=['kind'=>'order_summary','number'=>$order['order_no'],'issued_at'=>$order['placed_at'],'seller'=>$seller,'buyer'=>$buyer,'lines'=>$lines,'total'=>$order['total'],'items_subtotal'=>$order['subtotal'],'round_off'=>'0.00','payment_mode'=>$order['payment_mode'],'amount_words'=>Billing::words(Money::parse($order['total'])),'summary_adjustment'=>Money::signedDecimal(Money::parse($order['total'])-Money::parse($order['subtotal'])-Money::parse($order['delivery_fee'])),'summary_payment_label'=>'Payment status: '.BillingPortal::paymentLabel($order['payment_status'])];

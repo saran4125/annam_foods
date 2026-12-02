@@ -53,7 +53,7 @@ final class BillingPortal {
         }
         if(preg_match('~^/billing/(?:bills|invoices)/(\d+)/(download/)?$~',$path,$m)){
             if($method!=='GET')throw new HttpError(405,'GET required.');$invoice=$billing->get((int)$m[1]);
-            if(!empty($m[2])){header('Content-Type: application/pdf');header('Content-Disposition: attachment; filename="invoice.pdf"');echo InvoicePdf::invoice($invoice,$billing->paymentState($invoice));return;}
+            if(!empty($m[2])){header('Content-Type: application/pdf');header('Content-Disposition: attachment; filename="'.InvoicePdf::filename($invoice['buyer']['order_no']??$invoice['number']).'"');echo InvoicePdf::invoice($invoice,$billing->paymentState($invoice));return;}
             $store=$this->store;require ANNAM_ROOT.'/views/bill.php';return;
         }
         if(preg_match('~^/billing/orders/(\d+)/(payment/|bill/|reconcile/|refund/)?$~',$path,$m)){

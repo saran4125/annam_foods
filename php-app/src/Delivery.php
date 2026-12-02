@@ -3,14 +3,14 @@ declare(strict_types=1);
 namespace Annam;
 
 final class Delivery {
-    public const DINNER='Dinner cannot be combined with other food categories. Please place a separate order for Dinner.';
+    public const DINNER='Dinner cannot be combined with Breakfast or Lunch. Please place a separate order for Dinner.';
     public const BREAKFAST='Breakfast delivery is not available for your pincode.';
     public const BREAKFAST_DINNER='Breakfast and Dinner delivery services are not available for your pincode.';
     public const SNACKS_ONLY='Only Snacks delivery is available for your pincode. Breakfast, Lunch, and Dinner delivery services are not available.';
     public const COURIER='Please note that courier charges are not included in the current order amount. The applicable courier charges will be confirmed after your order has been dispatched, and you will be required to pay the courier charges separately after dispatch.';
     public function __construct(private Store $store){}
     public static function combination(array $keys):void {
-        $keys=array_unique($keys);if(in_array('dinner',$keys,true)&&count($keys)>1)throw new HttpError(422,self::DINNER);
+        $keys=array_values(array_diff(array_unique($keys),['snacks']));if(in_array('dinner',$keys,true)&&count($keys)>1)throw new HttpError(422,self::DINNER);
     }
     public static function slotOpen(array $slot,string $date,?\DateTimeImmutable $now=null):bool {
         $now??=new \DateTimeImmutable();$today=$now->format('Y-m-d');

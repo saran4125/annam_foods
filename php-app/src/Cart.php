@@ -30,7 +30,7 @@ final class Cart {
         $slot=$item['fulfilment']==='scheduled'?$store->slot((int)($input['slot_id']??0)):null;
         $date=$slot?Store::date($input['date']??''):null;$meal=$slot['key']??'snacks';
         $cart=$_SESSION['cart']??['kind'=>$item['fulfilment'],'date'=>$date,'slot_id'=>$slot['id']??null,'slot_key'=>$meal,'lines'=>[],'line_slots'=>[]];
-        if($cart['kind']==='courier'&&$slot)throw new HttpError(422,'Start a meals cart before adding Snacks, or place separate orders.');
+        if($cart['kind']==='courier'&&$slot){foreach($cart['lines'] as $existingKey=>$ignored)$cart['line_slots'][$existingKey]??='snacks';$cart['kind']='scheduled';$cart['date']=$date;$cart['slot_id']=$slot['id'];$cart['slot_key']=$meal;}
         if($slot&&$cart['date']!==$date)throw new HttpError(422,'Different delivery dates require separate orders.');
         $current=self::keys($cart);if(!$current&&$cart['kind']==='scheduled'&&!empty($cart['slot_id']))$current=[$store->slot((int)$cart['slot_id'])['key']];
         Delivery::combination([...$current,$meal]);

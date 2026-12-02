@@ -647,6 +647,35 @@ try {
             foreach([['POSTGRES_DB','annam'],['DATABASE_DSN','sqlite:/tmp/annam-php-preview/annam.sqlite'],['PAYMENTS_ENABLED','1']] as [$name,$bad]){$good=getenv($name);putenv($name.'='.$bad);$rejected=false;try{Annam\PreviewStorage::assertConfigured();}catch(RuntimeException){$rejected=true;}check($rejected,'Unsafe preview storage accepted');putenv($name.'='.$good);}
         }finally{foreach($saved as $name=>$value)putenv($value===false?$name:$name.'='.$value);}
     });
+    test('shop joins every meal in either order and manual delivery is charged once',function()use($store,$resources,$orders,$shop,$item,$slot,$tomorrow,$db){
+        $db->rows('UPDATE catalog_menuitem SET in_stock=TRUE,active=TRUE WHERE tenant_id=? AND id=?',[$store->id(),$shop]);
+        $oldProfile=$store->profile();$db->rows("UPDATE tenancy_billingprofile SET gst_mode='unregistered',round_total=FALSE WHERE tenant_id=?",[$store->id()]);
+        $zone=$resources->save('zones',null,['area_name'=>'Triplicane combined','pincode'=>'600005','delivery_fee'=>'10','min_order'=>'0','slot_keys'=>['breakfast','lunch','dinner','snacks'],'active'=>'1']);
+        foreach(['breakfast','lunch','dinner'] as $meal){
+            Annam\Delivery::combination([$meal,'snacks']);
+            $keySlot=$store->db->one('SELECT id FROM catalog_slot WHERE tenant_id=? AND key=?',[$store->id(),$meal]);
+            if(!$keySlot){$keySlot=['id'=>insert($store->db,'catalog_slot',['tenant_id'=>$store->id(),'key'=>$meal,'label'=>ucfirst($meal),'order_cutoff'=>'23:59:59','order_days_before'=>1,'order_opens_at'=>'00:00:00','delivery_from'=>null,'delivery_to'=>null,'sort'=>0,'active'=>true])];}
+            $dish=$resources->save('dishes',null,['name'=>'Shared idly '.$meal,'fulfilment'=>'scheduled','price'=>'100','active'=>'1','is_veg'=>'1']);
+            foreach([false,true] as $shopFirst){
+                $token=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();$entries=[['item'=>$dish,'quantity'=>1,'meal'=>$meal],['item'=>$shop,'quantity'=>1,'meal'=>'snacks']];if($shopFirst)$entries=array_reverse($entries);
+                $o=$orders->staff(['token'=>$token,'name'=>'Combined Buyer','phone'=>'919456789012','payment_method'=>'cod','zone_id'=>$zone,'address'=>'12 Example Street','booking_lines'=>$entries],'tester');
+                check($o['delivery_fee']==='10.00'&&$o['total']===Money::decimal(10000+Money::parse($store->item($shop)['price'])+1000),'Combined fee or total incorrect');
+                $bill=(new Annam\Billing($store))->codInvoice($o['id'],'tester');$details=Annam\ReceiptPresentation::details($bill,(new Annam\Billing($store))->paymentState($bill));
+                $labels=array_column($details['product_lines'],'meal_label');sort($labels);check($labels===['',ucfirst($meal)],'Ordered meal label lost or shop mislabeled');
+                $invoice=$bill;$payment=(new Annam\Billing($store))->paymentState($bill);ob_start();require ANNAM_ROOT.'/views/invoice-body.php';$html=ob_get_clean();check(!str_contains($html,'SAC / HSN:')&&substr_count($html,'af-item-meal')===1,'Invoice line details incorrect');
+                check(Annam\InvoicePdf::filename($o['order_no'])==='Invoice_'.$o['order_no'].'.pdf','Order-specific download name missing');
+            }
+        }
+        // Shop-first website cart must adopt its selected meal date, preserving shop membership.
+        $db->rows('UPDATE catalog_slot SET order_cutoff=?,order_days_before=1,order_opens_at=?,active=TRUE WHERE tenant_id=? AND id=?',['23:59:59','00:00:00',$store->id(),$slot]);
+        $dish=$resources->save('dishes',null,['name'=>'Cart combined lunch','fulfilment'=>'scheduled','price'=>'100','active'=>'1','is_veg'=>'1']);
+        $store->setDayAvailability($tomorrow,$slot,$dish,true,$store->menuRevision($tomorrow,$slot));
+        foreach([false,true] as $shopFirst){unset($_SESSION['cart']);$goods=['item_id'=>$shop,'quantity'=>1];$meal=['item_id'=>$dish,'quantity'=>1,'slot_id'=>$slot,'date'=>$tomorrow];foreach($shopFirst?[$goods,$meal]:[$meal,$goods] as $input)Cart::add($store,$input);$q=Cart::quote($store);check(count($q['lines'])===2&&in_array('snacks',$q['meal_keys'],true)&&in_array('lunch',$q['meal_keys'],true),'Cart selection order lost shop or meal');}
+        unset($_SESSION['cart']);
+        $db->rows('UPDATE tenancy_billingprofile SET gst_mode=?,round_total=? WHERE tenant_id=?',[$oldProfile['gst_mode'],$oldProfile['round_total'],$store->id()]);
+        expectError(fn()=>Annam\Delivery::combination(['dinner','lunch','snacks']),422);
+        check(!str_contains(Annam\InvoicePdf::filename("Bad\r\n/Order"),"\r"),'Unsafe filename');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

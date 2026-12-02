@@ -1,3 +1,20 @@
+# Shop add-ons, meal labels and download names — 2 December 2026
+
+Shop products now accompany any meal in staff bookings and website carts,
+including shop-first selection. Dinner remains separate from Breakfast/Lunch.
+Area restrictions and minimums still apply, with one local delivery charge.
+Combination errors focus the summary rather than marking pincode as invalid.
+
+Invoices save and display each ordered meal below its product name. Shop products
+have no meal label; HSN/SAC text is omitted in browser print and PDF downloads.
+Old invoices can use their saved order-line meal metadata; stored financial
+snapshots remain unchanged. Download filenames include the sanitized order number.
+
+Validated with 546 PostgreSQL regressions, 105 native PHP checks and desktop/mobile
+booking checks using the real form template and both versions of the scripts.
+
+---
+
 # Shipping address only on invoices — 2 December 2026
 
 Removed the separate billing-address block from invoice screen/print layouts and
