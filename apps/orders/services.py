@@ -83,6 +83,9 @@ def price_lines(requested, *, delivery_date: date_cls, slot: Slot):
     isn't on the menu has a stale page, and quietly shipping a smaller order
     than someone thought they placed is worse than telling them.
     """
+    requested = list(requested)
+    from apps.catalog.ordering import validate_category_order
+    validate_category_order(w.item_id for w in requested if w.quantity > 0)
     if not requested:
         raise EmptyOrder("An order needs at least one item.")
 
@@ -120,6 +123,9 @@ def price_lines(requested, *, delivery_date: date_cls, slot: Slot):
 
 def price_courier_lines(requested):
     """Price courier goods directly from the active tenant catalog."""
+    requested = list(requested)
+    from apps.catalog.ordering import validate_category_order
+    validate_category_order(w.item_id for w in requested if w.quantity > 0)
     if not requested:
         raise EmptyOrder("An order needs at least one item.")
     ids = {line.item_id for line in requested if line.quantity > 0}
@@ -153,6 +159,8 @@ def price_courier_lines(requested):
 def price_combined_lines(requested, *, delivery_date, now=None, check_windows=False):
     from apps.delivery.policies import validate_combination
     requested = list(requested)
+    from apps.catalog.ordering import validate_category_order
+    validate_category_order(w.item_id for w in requested if w.quantity > 0)
     keys = {w.slot_key for w in requested}
     validate_combination(keys)
     lines, subtotal = [], Decimal('0')

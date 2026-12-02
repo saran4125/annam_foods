@@ -426,9 +426,11 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
         key=(item_id,meal);quantities[key]=quantities.get(key,0)+quantity;categories[key]=item
     if not quantities or len(quantities)>50 or any(q>999 for q in quantities.values()):
         raise ValueError('Choose 1 to 50 items, with at most 999 of each.')
+    from apps.catalog.ordering import validate_category_order
     keys={key[1] for key in quantities if key[1]!='unclassified'}
     from apps.orders.services import OrderError
     try:
+        validate_category_order(pk for pk, meal in quantities)
         validate_combination(keys)
     except OrderError as exc:
         raise ValueError(str(exc))
@@ -507,6 +509,10 @@ def staff_catalog():
         groups = meal_keys(item) if item.fulfilment == 'scheduled' else ['snacks']
         result.append({"id": item.pk, "name": item.name, "price": str(item.price),
                        "category": item.category.name if item.category else "", "groups": groups or ["other"]})
+    from apps.catalog.ordering import category_order_groups
+    separate = category_order_groups(entry['id'] for entry in result)
+    for entry in result:
+        entry['separate_order_groups'] = separate.get(entry['id'], [])
     return result
 
 

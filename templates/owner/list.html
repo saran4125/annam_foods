@@ -78,10 +78,10 @@
           <form method="post" action="{{ row.stock_url }}">{% csrf_token %}{% if menu_ui.selection.slot and menu_ui.selection.on_date %}<input type="hidden" name="menu_meal" value="{{ menu_ui.selection.slot.key }}"><input type="hidden" name="menu_date" value="{{ menu_ui.selection.on_date|date:'Y-m-d' }}">{% endif %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="o-switch{% if c.value %} is-on{% endif %}" type="submit" role="switch" aria-checked="{% if c.value %}true{% else %}false{% endif %}" aria-label="Stock {{ row.obj }}"><i></i></button></form>
           {% if not c.value %}<small class="o-sub">Out of stock</small>{% endif %}
         {% elif c.kind == "toggle" %}
-          <form method="post" action="{{ row.toggle_url }}">{% csrf_token %}
+          <form method="post" action="{{ row.toggle_url }}">{% csrf_token %}{% if res.key == 'categories' %}<input type="hidden" name="field" value="{{ c.field }}">{% endif %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
             {% if menu_ui.choose_url %}<input type="hidden" name="menu_date" value="{{ menu_ui.selection.on_date|date:'Y-m-d' }}"><input type="hidden" name="menu_meal" value="{{ menu_ui.selection.meal }}"><input type="hidden" name="revision" value="{{ menu_ui.revision }}"><input type="hidden" name="enabled" value="{% if c.value %}0{% else %}1{% endif %}">{% endif %}
-            <button class="o-switch{% if c.value %} is-on{% endif %}" type="submit" role="switch" aria-checked="{% if c.value %}true{% else %}false{% endif %}" aria-label="Toggle {{ row.obj }}"><i></i></button>
+            <button class="o-switch{% if c.value %} is-on{% endif %}" type="submit" role="switch" aria-checked="{% if c.value %}true{% else %}false{% endif %}" aria-label="{% if c.field == 'order_separately' %}Order separately: {% else %}Toggle {% endif %}{{ row.obj }}"><i></i></button>
           </form>
         {% else %}{{ c.value|default:"—" }}{% endif %}
       </td>

@@ -74,6 +74,12 @@ def add_item(cart, tenant, *, item_id: int, delta: int, slot_key: str,
         return UNKNOWN_ITEM
     from apps.delivery.policies import validate_combination, restriction_message
     from apps.orders.services import OrderError
+    if delta > 0:
+        from apps.catalog.ordering import validate_category_order
+        try:
+            validate_category_order([int(key.split(':')[-1]) for key in cart.items] + [item_id])
+        except OrderError as exc:
+            return str(exc)
     if not cart.is_empty:
         if cart.delivery_date and cart.delivery_date != delivery_date:
             return CROSS_SLOT
@@ -133,6 +139,12 @@ def add_courier_item(cart, tenant, *, item_id: int, delta: int):
         return NOT_ON_MENU
     from apps.delivery.policies import validate_combination, restriction_message
     from apps.orders.services import OrderError
+    if delta > 0:
+        from apps.catalog.ordering import validate_category_order
+        try:
+            validate_category_order([int(key.split(':')[-1]) for key in cart.items] + [item_id])
+        except OrderError as exc:
+            return str(exc)
     try:
         if not cart.is_empty:
             validate_combination(set(cart.slot_keys)|{'snacks'})

@@ -87,7 +87,7 @@ RESOURCES = {
     "categories": Resource(
         "categories", MenuCategory, forms.CategoryForm, "Categories", "category", plural="categories",
         columns=[("", "image", "image"), ("Name", "name", "title"),
-                 ("Products", "product_count", "count"), ("Visible", "active", "toggle")],
+                 ("Products", "product_count", "count"), ("Order separately", "order_separately", "toggle"), ("Visible", "active", "toggle")],
         search=["name", "slug"], order_by=("sort", "name"), icon="grid",
     ),
     "meals": Resource(
@@ -130,7 +130,7 @@ def _resource(key):
 
 def _cell(obj, accessor, kind):
     value = accessor(obj) if callable(accessor) else getattr(obj, accessor, "")
-    return {"kind": kind, "value": value}
+    return {"kind": kind, "value": value, "field": accessor if isinstance(accessor, str) else ""}
 
 
 def _safe_next(request, default):
@@ -497,6 +497,10 @@ def resource_toggle(request, key, pk, *, category=None):
     """One-tap on/off (on sale, visible, published) straight from the list."""
     res = _resource(key)
     field_name = TOGGLE_FIELDS.get(key)
+    if key == 'categories':
+        if request.POST.get('field', 'active') not in ('active', 'order_separately'):
+            raise Http404
+        field_name = request.POST.get('field', 'active')
     if not field_name:
         raise Http404
     obj = get_object_or_404(res.model, pk=pk, **({"category_id__in":category_family_ids(category)} if category else {}))
@@ -519,7 +523,7 @@ def resource_toggle(request, key, pk, *, category=None):
     setattr(obj, field_name, not getattr(obj, field_name))
     obj.save(update_fields=[field_name])
     state = "on" if getattr(obj, field_name) else "off"
-    messages.success(request, f"“{obj}” is now {state}.")
+    messages.success(request, f"Order separately for “{obj}” is now {state}." if field_name == "order_separately" else f"“{obj}” is now {state}.")
     return redirect(_safe_next(request, reverse("owner:category_items",args=[category.pk]) if category else reverse("owner:list", args=[key])))
 
 

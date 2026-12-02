@@ -39,6 +39,7 @@ class MenuCategory(TenantOwnedModel):
     name = models.CharField(max_length=80)
     slug = models.SlugField(max_length=80, blank=True)
     description = models.TextField(blank=True)
+    order_separately = models.BooleanField(default=False, help_text="Only products from this category can share an order. Includes subcategories.")
     image = models.ImageField(upload_to="categories/", blank=True)
     parent = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="children"

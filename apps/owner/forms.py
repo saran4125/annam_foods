@@ -214,8 +214,8 @@ class DishForm(StyledForm):
 class CategoryForm(StyledForm):
     class Meta(BaseMeta):
         model = MenuCategory
-        fields = ["name", "slug", "description", "sort", "active"]
-        labels = {"sort": "Display order", "active": "Visible"}
+        fields = ["name", "slug", "description", "sort", "active", "order_separately"]
+        labels = {"sort": "Display order", "active": "Visible", "order_separately": "Order separately"}
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
         help_texts = {"slug": "The web address, e.g. /shop/podi/. Leave blank to make one from the name.", "sort":"Lower numbers show this category earlier."}
 
