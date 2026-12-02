@@ -31,7 +31,7 @@ final class Billing {
         return null;
     }
     private function allocate(array $profile,string $series): array {
-        $start=(int)date('Y')-((int)date('n')<4?1:0);$fy=sprintf('%02d-%02d',$start%100,($start+1)%100);
+        $fy=InvoiceNumbering::year();
         $this->store->db->rows('INSERT INTO billing_invoicesequence(tenant_id,series,financial_year,next_no) VALUES(?,?,?,1) ON CONFLICT(tenant_id,series,financial_year) DO NOTHING',[$this->store->id(),$series,$fy]);
         $row=$this->store->db->one('SELECT * FROM billing_invoicesequence WHERE tenant_id=? AND series=? AND financial_year=? FOR UPDATE',[$this->store->id(),$series,$fy]);$seq=(int)$row['next_no'];
         $number=Settings::number($profile['number_format'],$profile['invoice_prefix'].($series==='credit'?'C':''),$fy,$seq);

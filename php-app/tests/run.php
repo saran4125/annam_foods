@@ -699,6 +699,22 @@ try {
         $category=$resources->get('categories',$exclusive);$records=[$category+['total'=>2,'website'=>2]];$categories=$records;$scope='all';$query='';ob_start();require ANNAM_ROOT.'/views/categories.php';$html=ob_get_clean();check(str_contains($html,'name="field" value="order_separately"')&&str_contains($html,'Order separately: Renamed Specials'),'List policy switch missing');
         $resources->toggle('categories',$exclusive,'order_separately');Annam\CategoryOrders::validate($store,[$a,$outside]);
     });
+    test('billing settings choose a starting number and protect issued invoices and other stores',function()use($store,$otherStore,$orders,$shop,$db){
+        $settings=new Annam\Settings($store);$profile=$store->profile();$fy=Annam\InvoiceNumbering::year();$start=Annam\InvoiceNumbering::next($store)+100;
+        $otherNext=Annam\InvoiceNumbering::next($otherStore);$credit=$db->one('SELECT next_no FROM billing_invoicesequence WHERE tenant_id=? AND series=? AND financial_year=?',[$store->id(),'credit',$fy]);
+        $settings->profile(array_replace($profile,['next_invoice_number'=>sprintf('%05d',$start),'numbering_year'=>$fy]));check(Annam\InvoiceNumbering::next($store)===$start,'Start not saved');
+        $billing=new Annam\Billing($store);$first=null;
+        foreach(['manual','whatsapp'] as $offset=>$channel){$token=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();$o=$orders->staff(['token'=>$token,'name'=>'Invoice start buyer','phone'=>'919765432100','channel'=>$channel,'zone_id'=>'collection','payment_method'=>'cod','booking_lines'=>[['item'=>$shop,'quantity'=>1,'meal'=>'snacks']]],'tester');$bill=$billing->codInvoice($o['id'],'tester');check($bill['number']===Annam\Settings::number($profile['number_format'],$profile['invoice_prefix'],$fy,$start+$offset),'Source did not use shared starting number');check($billing->codInvoice($o['id'],'tester')['id']===$bill['id'],'Existing invoice replaced');$first??=$bill;}
+        $q=Annam\Pricing::totals([Annam\Pricing::line($store->item($shop),1)],0,$store->profile())+['kind'=>'courier','zone'=>[],'slot'=>null,'date'=>null];$o=$orders->create($q,['name'=>'Website start buyer','phone'=>'919765432101','payment_method'=>'cod','line1'=>'Number test street','city'=>'Chennai','pincode'=>'600005'],'number-start-'.bin2hex(random_bytes(8)),'web','tester');$bill=$billing->codInvoice($o['id'],'tester');check((int)$bill['sequence_no']===$start+2,'Website invoice skipped shared sequence');
+        check($billing->get((int)$first['id'])['number']===$first['number'],'Old invoice renumbered');
+        $settings->profile($profile);check(Annam\InvoiceNumbering::next($store)===$start+3,'Normal settings save reset counter');
+        foreach(['1','0','-1','1.5','bad','2147483647'] as $bad){expectError(fn()=>$settings->profile(array_replace($profile,['next_invoice_number'=>$bad,'legal_name'=>'Must not save'])),422);check($store->profile()['legal_name']===$profile['legal_name'],'Failed update partially saved settings');}
+        expectError(fn()=>$settings->profile(array_replace($profile,['next_invoice_number'=>(string)($start+10),'numbering_year'=>'20-21'])),422);
+        expectError(fn()=>$settings->profile(array_replace($profile,['next_invoice_number'=>'2147483646'])),422);
+        check(Annam\InvoiceNumbering::next($store)===$start+3&&Annam\InvoiceNumbering::next($otherStore)===$otherNext,'Invalid setting changed counters or other store');
+        check($db->one('SELECT next_no FROM billing_invoicesequence WHERE tenant_id=? AND series=? AND financial_year=?',[$store->id(),'credit',$fy])===$credit,'Bill setting changed credit note series');
+        $form_error='';ob_start();require ANNAM_ROOT.'/views/billing-settings.php';$html=ob_get_clean();check(str_contains($html,'name="next_invoice_number"')&&str_contains($html,'Leave blank to keep the current sequence'),'Start field missing from settings');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

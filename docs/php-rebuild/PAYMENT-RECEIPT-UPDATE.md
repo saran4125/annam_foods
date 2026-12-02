@@ -1,3 +1,15 @@
+# Choose the next invoice number — 2 December 2026
+
+Billing settings now include **Starting / next invoice number**, with the current
+next invoice preview. Enter `100` to start the next bill at `00100` under the
+existing prefix/year format. All three order sources then increment normally.
+Leave blank to keep the counter. Settings and issuance share a transaction lock;
+backwards, duplicate, invalid and stale-year numbers are rejected atomically.
+Existing invoices and credit-note counters remain unchanged. The setting applies
+to the current financial year. No schema migration or database reset is needed.
+
+---
+
 # Category orders kept separate — 2 December 2026
 
 Categories now have an independent **Order separately** toggle in the list and

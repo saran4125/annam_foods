@@ -59,6 +59,6 @@ final class Settings {
         foreach(['legal_name'=>160,'address'=>2000,'state'=>80,'state_code'=>2,'gstin'=>15,'fssai_no'=>14,'invoice_prefix'=>10,'number_format'=>80,'gst_mode'=>20,'bill_timing'=>20,'tax_rate'=>10,'sac'=>12,'footer'=>2000] as $key=>$limit){$value=trim((string)($input[$key]??''));if(mb_strlen($value)>$limit)throw new HttpError(422,'Billing field '.$key.' is too long.');$data[$key]=$value;}
         foreach(['prices_include_tax','round_total','delivery_fee_taxable'] as $key)$data[$key]=!empty($input[$key]);self::validateProfile($data);
         $keys=['legal_name','address','state','state_code','gstin','fssai_no','invoice_prefix','number_format','gst_mode','bill_timing','tax_rate','sac','footer','prices_include_tax','round_total','delivery_fee_taxable'];
-        $this->store->db->transaction(function()use($data,$keys){$this->store->lock();$this->store->db->rows('UPDATE tenancy_billingprofile SET '.implode(',',array_map(fn($k)=>$k.'=?',$keys)).' WHERE tenant_id=?',[...array_map(fn($k)=>$data[$k],$keys),$this->store->id()]);});
+        $this->store->db->transaction(function()use($data,$keys,$input){$this->store->lock();if(isset($input['next_invoice_number'])&&$input['next_invoice_number']!=='')InvoiceNumbering::set($this->store,$data,$input['next_invoice_number'],$input['numbering_year']??null);$this->store->db->rows('UPDATE tenancy_billingprofile SET '.implode(',',array_map(fn($k)=>$k.'=?',$keys)).' WHERE tenant_id=?',[...array_map(fn($k)=>$data[$k],$keys),$this->store->id()]);});
     }
 }
