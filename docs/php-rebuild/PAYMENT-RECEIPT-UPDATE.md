@@ -1,3 +1,19 @@
+# Order references follow invoice sequences — 3 December 2026
+
+Existing and new billed orders now display the primary invoice sequence:
+`AF/26-27/00053` → `ANNAM-00053`. The same reference appears in order lists,
+order details, customer receipts and PDF downloads. Unissued bookings show a
+pending reference until the bill is issued. Old booking references remain stored
+and searchable, and existing customer links keep working. Issued financial
+snapshots, amounts and payment records stay unchanged. Repeated invoice sequences
+in another financial year receive a year-qualified order reference.
+
+Render applies the additive field/index and existing-order update on startup.
+Manual installations must run `php bin/prepare-copy.php --confirm-test-copy`
+before serving the updated files. Keep the existing database.
+
+---
+
 # Continuous order numbers — 2 December 2026
 
 New website, manual and WhatsApp orders share one sequence: `ANNAM-00051`,

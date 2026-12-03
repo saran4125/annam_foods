@@ -485,6 +485,7 @@ CREATE TABLE IF NOT EXISTS "orders_customer" (
 );
 
 CREATE TABLE IF NOT EXISTS "orders_order" (
+  "invoice_order_no" VARCHAR(24) NOT NULL DEFAULT '',
   "id" INTEGER PRIMARY KEY AUTOINCREMENT,
   "order_no" TEXT NOT NULL,
   "channel" TEXT NOT NULL,
@@ -1099,3 +1100,5 @@ CREATE TABLE IF NOT EXISTS orders_inventoryclaim(id INTEGER PRIMARY KEY AUTOINCR
 CREATE TABLE IF NOT EXISTS content_publicimagebackup(id INTEGER PRIMARY KEY AUTOINCREMENT,tenant_id INTEGER NOT NULL REFERENCES tenancy_tenant(id),name VARCHAR(500) NOT NULL,data BLOB NOT NULL,created_at TEXT NOT NULL,UNIQUE(tenant_id,name));
 
 CREATE TABLE IF NOT EXISTS orders_ordersequence (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL UNIQUE REFERENCES tenancy_tenant(id) ON DELETE CASCADE, next_no INTEGER NOT NULL DEFAULT 1 CHECK(next_no>=1));
+
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_order_reference ON orders_order(tenant_id,invoice_order_no) WHERE invoice_order_no<>'';

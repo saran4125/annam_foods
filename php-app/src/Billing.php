@@ -4,7 +4,7 @@ namespace Annam;
 
 final class Billing {
     public function __construct(private Store $store) {}
-    public function get(int $id): array {$invoice=Store::json($this->store->row('billing_invoice',$id),['seller','buyer','lines']);if(!empty($invoice['order_id'])){$order=Store::json($this->store->row('orders_order',(int)$invoice['order_id']),['items']);$invoice['source_items']=$order['items'];}return $invoice;}
+    public function get(int $id): array {$invoice=Store::json($this->store->row('billing_invoice',$id),['seller','buyer','lines']);if(!empty($invoice['order_id'])){$order=Store::json($this->store->row('orders_order',(int)$invoice['order_id']),['items']);$invoice['source_items']=$order['items'];$invoice['buyer']['order_no']=OrderReferences::present($this->store,$order)['order_no'];}return $invoice;}
     public function paymentState(array $invoice): array {
         $unpaid=($invoice['buyer']['payment_status_at_issue']??'paid')==='unpaid';
         $credit=$invoice['kind']==='credit_note';
@@ -73,6 +73,7 @@ final class Billing {
             if(!$order['pricing']&&$raw===Money::parse($order['total']))$total=$raw;
             if($total!==Money::parse($order['total']))throw new HttpError(422,'Bill total does not match the saved order. Review tax and rounding settings.');
             $values=['kind'=>$kind,'series'=>'bill','order_id'=>$orderId,'original_id'=>null,'seller'=>json_encode($seller,JSON_THROW_ON_ERROR),'buyer'=>json_encode($buyer,JSON_THROW_ON_ERROR),'lines'=>json_encode($lines,JSON_THROW_ON_ERROR),'round_off'=>Money::signedDecimal($total-$raw),'total'=>Money::decimal($total),'amount_words'=>self::words($total),'payment_mode'=>$order['payment_mode'],'payment_ref'=>($unpaid?'':mb_substr($order['payment_reference']?:$order['external_ref'],0,120)),'pdf'=>'','issued_at'=>date('c'),'sent_customer_at'=>null,'sent_owner_at'=>null]+$this->allocate($profile,'bill');
+            $buyer['order_no']=OrderReferences::assign($this->store->db,$this->store->id(),$orderId,$this->store->tenant['slug'],$values['financial_year'],(int)$values['sequence_no']);$values['buyer']=json_encode($buyer,JSON_THROW_ON_ERROR);
             foreach($totals as $key=>$amount)$values[$key]=Money::decimal($amount);$row=$this->store->insert('billing_invoice',$values);if($intent)$this->store->update('payments_paymentintent',$intent['id'],['bill_error'=>'']);return $this->get((int)$row['id']);
         });
     }

@@ -6,13 +6,13 @@ final class Orders {
     public const FLOW=['placed'=>['confirmed'],'confirmed'=>['preparing'],'preparing'=>['out_for_delivery'],'out_for_delivery'=>['delivered'],'delivered'=>[],'cancelled'=>[]];
     public function __construct(private Store $store) {}
     public function get(int $id,bool $lock=false): array {
-        return Store::json($this->store->row('orders_order',$id,$lock),['items','address','pricing','buyer_gst']);
+        return OrderReferences::present($this->store,Store::json($this->store->row('orders_order',$id,$lock),['items','address','pricing','buyer_gst']));
     }
     public function all(?string $channel=null,string $query=''): array {
         $sql='SELECT o.*,c.name AS customer_name,c.phone AS customer_phone FROM orders_order o JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id WHERE o.tenant_id=?';$params=[$this->store->id()];
         if($channel&&in_array($channel,['web','manual','whatsapp'],true)){$sql.=' AND o.channel=?';$params[]=$channel;}
-        if($query!==''){$sql.=' AND (o.order_no ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($params,'%'.$query.'%','%'.$query.'%','%'.$query.'%');}
-        return $this->store->db->rows($sql.' ORDER BY o.placed_at DESC LIMIT 500',$params);
+        if($query!==''){$sql.=' AND (o.order_no ILIKE ? OR o.invoice_order_no ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($params,'%'.$query.'%','%'.$query.'%','%'.$query.'%','%'.$query.'%');}
+        return array_map(fn($row)=>OrderReferences::present($this->store,$row),$this->store->db->rows($sql.' ORDER BY o.placed_at DESC LIMIT 500',$params));
     }
     public static function phone(string $value,string $country='India'):string {
         $digits=preg_replace('/[\s()+-]/','',$value);if(!preg_match('/^[0-9]{10,15}$/D',$digits))throw new HttpError(422,'Enter a phone number with 10 to 15 digits.');

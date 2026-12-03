@@ -381,7 +381,8 @@
     "rider_phone": "TEXT",
     "source": "TEXT",
     "payment_reference": "TEXT",
-    "pricing": "JSON_TEXT"
+    "pricing": "JSON_TEXT",
+    "invoice_order_no": "TEXT"
   },
   "orders_orderevent": {
     "id": "INTEGER",
