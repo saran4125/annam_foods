@@ -36,7 +36,7 @@
     <header class="o-card-head"><h2>Customer &amp; delivery</h2></header>
     <p><b>{{ order.buyer_name|default:"Customer" }}</b><br><a href="tel:{{ order.buyer_phone }}">{{ order.buyer_phone }}</a></p>
     <p class="o-muted">{% for k, v in order.address.items %}{% if v %}{{ v }}{% if not forloop.last %}, {% endif %}{% endif %}{% endfor %}</p>
-    <p>{% if order.slot %}{{ order.meal_label }} on {{ order.delivery_date|date:"l, j M" }}{% else %}Shop order (shipped){% endif %} · {{ order.get_payment_mode_display }} · {{ order.get_payment_status_display }}</p>
+    <p>{% if order.meal_label != "Snacks" %}{{ order.meal_label }}{% if order.delivery_date %} on {{ order.delivery_date|date:"l, j M" }}{% endif %}{% else %}Shop order{% if order.address.fulfilment == "Collection" %} · Collection at kitchen{% else %} (shipped){% endif %}{% endif %} · {{ order.get_payment_mode_display }}{% if order.payment_mode != "cod" or order.payment_status != "cod_pending" %} · {{ order.get_payment_status_display }}{% endif %}</p>
     {% if next_steps and order.channel != 'manual' %}
     <form method="post" class="o-status-form">{% csrf_token %}
       <p class="o-muted">Move this order to:</p>

@@ -66,3 +66,13 @@ def test_cod_collection_keeps_existing_invoice_and_only_records_payment(signed_i
         assert order.events.filter(note__startswith='Payment receipt confirmed.').count()==1
     page=signed_in.get(url,HTTP_HOST=HOST)
     assert b'Download invoice PDF' in page.content and b'name="confirmed"' not in page.content
+
+
+def test_manual_breakfast_without_slot_uses_snapshot_meal_and_shows_cod_once(signed_in, kitchens, grouped):
+    order = grouped['single-breakfast']
+    with tenant_context(kitchens[0]):
+        Order.objects.filter(pk=order.pk).update(channel='manual', payment_mode='cod', payment_status='cod_pending')
+    response = signed_in.get(f'/manage/orders/{order.pk}/', HTTP_HOST=HOST)
+    assert response.status_code == 200
+    assert b'Breakfast' in response.content and b'Shop order (shipped)' not in response.content
+    assert response.content.count(b'Cash on delivery') == 1
