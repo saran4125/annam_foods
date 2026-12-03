@@ -22,7 +22,7 @@
  const clearAddress=()=>{addressController?.abort();if(addressPin!==null){for(const key of addressFields)form.elements[key].value=key==='state'?'Tamil Nadu':'';addressPin=null;}addressFeedback.textContent='';};
  const reset=()=>{field.hidden=true;select.required=false;select.disabled=true;select.replaceChildren(new Option('Choose your area',''));fee.textContent='Enter pincode / choose area';total.textContent='Confirmed at review';};
  async function check(){
-  clearTimeout(timer);controller?.abort();const request=++sequence;const signature=pin.value.trim()+':'+country.value.trim()+':'+select.value;
+  clearTimeout(timer);controller?.abort();pin.required=form.dataset.mealDelivery==='1'||country.value.trim().toLowerCase()==='india';const marker=form.querySelector('[data-pincode-marker]');if(marker)marker.textContent=pin.required?'*':'(optional)';const request=++sequence;const signature=pin.value.trim()+':'+country.value.trim()+':'+select.value;
   if((country.value.trim().toLowerCase()==='india'||form.dataset.mealDelivery==='1')&&!/^[1-9][0-9]{5}$/.test(pin.value.trim())){reset();feedback.textContent='Enter a valid 6-digit pincode.';button.disabled=true;return;}
   controller=new AbortController();button.disabled=true;feedback.textContent='Checking delivery…';
   try{

@@ -18,7 +18,7 @@
     <a class="arrow-link more-link" href="<?= $isMeal?'/menu/':'/shop/' ?>">Add more items <svg class="ic"><use href="#i-arrow"/></svg></a>
   </div>
   <aside class="cart-side" data-pincode-side>
-    <section class="pincode-box">
+    <?php if($isMeal):?><section class="pincode-box">
       <h2>Where are we delivering?</h2>
       <form method="post" action="/cart/" <?= $isMeal?'data-pincode-form':'' ?>><?= csrf() ?>
         <?php if(!$isMeal):?><label>City<input name="city" value="<?= e($_POST['city']??'') ?>" required></label><label>Country<input name="country" value="<?= e($_POST['country']??'India') ?>" required></label><?php endif;?>
@@ -28,9 +28,9 @@
       </form>
       <p data-pincode-feedback role="status" aria-live="polite"></p>
       <?php if($error):?><p class="php-error" role="alert"><?= e($error) ?></p><?php elseif($delivery):?><p class="ok php-success"><?= ($delivery['deferred']??false)?e(Delivery::COURIER):'Delivery available · '.$price($delivery['fee']).' delivery' ?></p><?php endif;?>
-    </section>
-    <p class="checkout-note"><?= $isMeal?'Delivery pincode is required. Meals are delivered only within the kitchen’s delivery zones.':'Local delivery uses the selected area’s charge. Courier charges are confirmed separately after dispatch.' ?> The final total, including applicable tax, is shown at checkout.</p>
-    <div class="totals"><div><span>Subtotal</span><span><?= $price($quote['subtotal']) ?></span></div><div><span>Delivery charge</span><span><?= $delivery?$price($delivery['fee']):'Enter delivery pincode' ?></span></div><div class="grand"><span><?= $delivery?'Total':'Items total' ?></span><span><?= $price($quote['subtotal']+($delivery['fee']??0)) ?></span></div></div>
+    </section><?php endif;?>
+    <p class="checkout-note"><?= $isMeal?'Delivery pincode is required. Meals are delivered only within the kitchen’s delivery zones.':'Chennai Snacks delivery uses your pincode and area. Outside Chennai, courier charges are confirmed and paid separately after dispatch.' ?> The final total, including applicable tax, is shown at checkout.</p>
+    <div class="totals"><div><span>Subtotal</span><span><?= $price($quote['subtotal']) ?></span></div><div><span>Delivery charge</span><span><?= $delivery?$price($delivery['fee']):($isMeal?'Enter delivery pincode':'Pay separately after dispatch') ?></span></div><div class="grand"><span><?= $delivery?'Total':($isMeal?'Items total':'Food total (courier extra)') ?></span><span><?= $price($quote['subtotal']+($delivery['fee']??0)) ?></span></div></div>
     <div class="checkout-row"><?php if($isMeal&&!$delivery):?><button class="btn btn-primary" data-testid="checkout" disabled>Enter your pincode to continue</button><?php else:?><a class="btn btn-primary" href="/checkout/" data-testid="checkout">Continue to checkout <svg class="ic"><use href="#i-arrow"/></svg></a><?php endif;?></div>
   </aside>
 </div>
