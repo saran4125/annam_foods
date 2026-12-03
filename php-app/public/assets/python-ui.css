@@ -125,3 +125,5 @@
 .python-ui .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:550px){.python-ui .brand-logo{max-width:62px}.python-ui .brand-name{font-size:1rem}.python-ui .brand{gap:10px}}
 @media(max-width:360px){.python-ui .head-actions{gap:5px}.python-ui .brand-logo{max-width:48px}.python-ui .brand-name{font-size:.9rem}}
+/* The home product shelf follows the same section rhythm as the Python grid. */
+.python-ui [data-home-section="popular"] .php-store-section{padding:0}
