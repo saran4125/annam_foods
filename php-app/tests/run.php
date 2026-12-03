@@ -759,6 +759,24 @@ try {
         $db->rows('UPDATE catalog_menuitem SET tenant_id=? WHERE tenant_id=? AND id=?',[$other,$store->id(),$ids[4]]);
         $related=(new Annam\PublicCatalog($store))->related($store->item($ids[0]));check(array_column($related,'id')===[$ids[1]],'Related products included hidden, unpictured, current or foreign records');
     });
+    test('tomorrow orders use scheduled delivery dates and compose meal source status and search filters',function()use($store,$resources,$orders,$db){
+        $item=$resources->save('dishes',null,['name'=>'Tomorrow list product','price'=>'25','fulfilment'=>'courier','active'=>1,'in_stock'=>1]);
+        $day=(new DateTimeImmutable('tomorrow',new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');$today=(new DateTimeImmutable('today',new DateTimeZone('Asia/Kolkata')))->format('Y-m-d');$ids=[];
+        foreach(['A','B','C','D'] as $i=>$name){
+            $token=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$token]=time();
+            $order=$orders->staff(['token'=>$token,'name'=>'Tomorrow list '.$name,'phone'=>'9191122300'.sprintf('%02d',$i),'zone_id'=>'collection','channel'=>$i===3?'whatsapp':'manual','payment_method'=>'cod','booking_lines'=>[['item'=>$item,'quantity'=>1,'meal'=>'snacks']]],'tester');$ids[$name]=(int)$order['id'];
+            $lines=$order['items'];if($i<2)$lines[0]['meal_key']='dinner';if($i===3){$lines[0]['meal_key']='breakfast';$lines[1]=$lines[0];$lines[1]['meal_key']='lunch';}
+            $db->rows('UPDATE orders_order SET delivery_date=?,placed_at=?,status=?,items=? WHERE tenant_id=? AND id=?',[$i===2?null:($i===1?$today:$day),date('c',strtotime($i===0?'-6 days':'+1 day')),$i===2?'placed':'confirmed',json_encode($lines),$store->id(),$order['id']]);
+        }
+        $reports=new Annam\Reports($store);$r=$reports->orderGroups(['delivery_day'=>'tomorrow','q'=>'Tomorrow list']);$actual=array_map('intval',array_column($r['records'],'id'));sort($actual);$expected=[$ids['A'],$ids['D']];sort($expected);
+        check($actual===$expected&&$r['total']===2,'Filtered by order time or included an undated/today delivery');
+        check($r['delivery_tomorrow']===$day&&$r['delivery_counts']===['all'=>4,'tomorrow'=>2],'Wrong date or counts');
+        check($r['groups']['dinner']===1&&$r['groups']['breakfast+lunch']===1,'Meal counts did not follow delivery date');
+        $r=$reports->orderGroups(['delivery_day'=>'tomorrow','meal_group'=>'dinner','status'=>'confirmed','q'=>'Tomorrow list','sort'=>'invoice']);
+        check(array_map('intval',array_column($r['records'],'id'))===[$ids['A']]&&$r['delivery_counts']===['all'=>2,'tomorrow'=>1],'Meal/search/status combination lost');
+        check($reports->orderGroups(['delivery_day'=>'tomorrow','channel'=>'manual','q'=>'Tomorrow list'])['total']===1,'Source filter lost');
+        check($reports->orderGroups(['delivery_day'=>'bad','q'=>'Tomorrow list'])['total']===4,'Invalid day did not fall back to all dates');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

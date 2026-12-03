@@ -38,16 +38,26 @@ final class Reports {
         $meal="COALESCE(NULLIF(line->>'meal_key',''),s.key,CASE WHEN o.fulfilment='courier' THEN 'snacks' ELSE 'unclassified' END)";
         $aggregate=$this->store->db->isSqlite()?"meal_group($meal)":"string_agg(DISTINCT $meal, '+' ORDER BY $meal)";
         $cte="WITH grouped AS (SELECT o.id,COALESCE(".$aggregate.",'unclassified') AS meal_group FROM orders_order o LEFT JOIN catalog_slot s ON s.id=o.slot_id AND s.tenant_id=o.tenant_id LEFT JOIN LATERAL jsonb_array_elements(o.items) line ON true WHERE o.tenant_id=? GROUP BY o.id) ";
-        $counts=$this->store->db->rows($cte.'SELECT meal_group,COUNT(*) AS n FROM grouped GROUP BY meal_group ORDER BY meal_group',[$this->store->id()]);$groups=['breakfast'=>0,'lunch'=>0,'dinner'=>0,'snacks'=>0];foreach($counts as $r)$groups[$r['meal_group']]=(int)$r['n'];
-        $where=' WHERE o.tenant_id=?';$args=[$this->store->id(),$this->store->id()];
-        foreach(['meal_group'=>'g.meal_group','status'=>'o.status','channel'=>'o.channel'] as $key=>$column)if(!empty($input[$key])&&$input[$key]!=='all'){$where.=' AND '.$column.'=?';$args[]=mb_substr((string)$input[$key],0,100);}
-        $q=mb_substr(trim((string)($input['q']??'')),0,100);if($q!==''&&OrderReferences::pendingId($this->store,$q)===null){$where.=' AND (o.order_no ILIKE ? OR o.invoice_order_no ILIKE ? OR inv.number ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($args,'%'.$q.'%','%'.$q.'%','%'.$q.'%','%'.$q.'%','%'.$q.'%');}
-        if(($pending=OrderReferences::pendingId($this->store,$q))!==null){$where.=' AND o.id=?';$args[]=$pending;}
-        $from=' FROM grouped g JOIN orders_order o ON o.id=g.id JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id LEFT JOIN billing_invoice inv ON inv.order_id=o.id AND inv.tenant_id=o.tenant_id AND inv.kind<>\'credit_note\''.$where;$total=(int)$this->store->db->one($cte.'SELECT COUNT(*) AS n'.$from,$args)['n'];$page=max(1,min((int)($input['page']??1),max(1,(int)ceil($total/50))));
+        $delivery_day=in_array($input['delivery_day']??'all',['all','tomorrow'],true)?($input['delivery_day']??'all'):'all';
+        $delivery_tomorrow=(new \DateTimeImmutable('tomorrow',new \DateTimeZone('Asia/Kolkata')))->format('Y-m-d');
+        $where=' WHERE o.tenant_id=?';$scopeArgs=[$this->store->id()];
+        foreach(['status'=>'o.status','channel'=>'o.channel'] as $key=>$column)if(!empty($input[$key])&&$input[$key]!=='all'){$where.=' AND '.$column.'=?';$scopeArgs[]=mb_substr((string)$input[$key],0,100);}
+        $q=mb_substr(trim((string)($input['q']??'')),0,100);$pending=OrderReferences::pendingId($this->store,$q);
+        if($q!==''&&$pending===null){$where.=' AND (o.order_no ILIKE ? OR o.invoice_order_no ILIKE ? OR inv.number ILIKE ? OR c.name ILIKE ? OR c.phone ILIKE ?)';array_push($scopeArgs,'%'.$q.'%','%'.$q.'%','%'.$q.'%','%'.$q.'%','%'.$q.'%');}
+        if($pending!==null){$where.=' AND o.id=?';$scopeArgs[]=$pending;}
+        $meal=(string)($input['meal_group']??'all');$mealWhere=$meal!==''&&$meal!=='all'?' AND g.meal_group=?':'';$mealArgs=$mealWhere?[$meal]:[];
+        $baseFrom=' FROM grouped g JOIN orders_order o ON o.id=g.id JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id LEFT JOIN billing_invoice inv ON inv.order_id=o.id AND inv.tenant_id=o.tenant_id AND inv.kind<>\'credit_note\''.$where;
+        $dayCounts=$this->store->db->one($cte.'SELECT COUNT(DISTINCT o.id) AS all_count,COUNT(DISTINCT CASE WHEN o.delivery_date=? THEN o.id END) AS tomorrow_count'.$baseFrom.$mealWhere,[$this->store->id(),$delivery_tomorrow,...$scopeArgs,...$mealArgs]);
+        $delivery_counts=['all'=>(int)$dayCounts['all_count'],'tomorrow'=>(int)$dayCounts['tomorrow_count']];
+        $dateWhere=$delivery_day==='tomorrow'?' AND o.delivery_date=?':'';$dateArgs=$dateWhere?[$delivery_tomorrow]:[];
+        $counts=$this->store->db->rows($cte.'SELECT g.meal_group,COUNT(*) AS n'.$baseFrom.$dateWhere.' GROUP BY g.meal_group ORDER BY g.meal_group',[$this->store->id(),...$scopeArgs,...$dateArgs]);
+        $groups=['breakfast'=>0,'lunch'=>0,'dinner'=>0,'snacks'=>0];foreach($counts as $r)$groups[$r['meal_group']]=(int)$r['n'];
+        $from=$baseFrom.$dateWhere.$mealWhere;$args=[$this->store->id(),...$scopeArgs,...$dateArgs,...$mealArgs];
+        $total=(int)$this->store->db->one($cte.'SELECT COUNT(*) AS n'.$from,$args)['n'];$page=max(1,min((int)($input['page']??1),max(1,(int)ceil($total/50))));
         $sort=self::invoiceSort((string)($input['sort']??'recent'));
         $records=$this->store->db->rows($cte."SELECT o.*,inv.id AS invoice_id,inv.number AS invoice_number,EXISTS(SELECT 1 FROM payments_paymentintent p WHERE p.tenant_id=o.tenant_id AND p.order_id=o.id AND p.mode='test') AS test_payment,c.name AS customer_name,c.phone AS customer_phone,g.meal_group".$from.' ORDER BY '.$sort.' LIMIT 50 OFFSET '.(($page-1)*50),$args);
         foreach($records as &$row){$row=OrderReferences::present($this->store,$row);$row['meal_label']=implode(' + ',array_map('ucfirst',explode('+',$row['meal_group'])));}unset($row);
-        return compact('records','groups','total','page');
+        return compact('records','groups','total','page','delivery_day','delivery_tomorrow','delivery_counts');
     }
     public static function invoiceSort(string $sort): string {
         if(!in_array($sort,['invoice','-invoice'],true))return 'o.placed_at DESC,o.id DESC';
