@@ -1,7 +1,7 @@
 /* PHP adapters for the Python reference components. Shared styles stay canonical. */
-.python-ui .hero2{padding:clamp(2rem,5vw,4.5rem) 0 0}.python-ui .hero2-grid{align-items:center}
+
 .python-ui .site-nav{position:relative;max-width:none;overflow:visible}
-.python-ui .dishes.php-product-grid{padding:0;margin:24px 0}
+.python-ui .dishes.php-product-grid{padding:0}
 .python-ui .php-product-grid .dish-media{display:block;aspect-ratio:1;background:var(--surface-alt);overflow:hidden}
 .python-ui .php-product-grid .dish-media img{width:100%;height:100%;object-fit:cover}
 .python-ui .php-product-grid .dish-body h3{margin:0 0 7px;font-size:inherit}
@@ -20,8 +20,8 @@
 .python-ui .php-checkout{max-width:none}.python-ui .php-date-bar{gap:12px}
 .python-ui .foot-brand>.brand{margin-bottom:18px}.python-ui .foot-brand .brand-name{font-size:1.2rem}
 .python-ui .hero2-title .w>span{transform:none;opacity:1}.python-ui .hero2-tag{display:flex;gap:8px;flex-direction:column}
-@media(max-width:900px){.python-ui .site-nav{display:none!important}.python-ui .nav-toggle{display:inline-grid!important}.python-ui .head-inner{flex-wrap:nowrap}.python-ui .hero2{padding:42px 0}.python-ui .o-tools{flex-wrap:wrap}}
-@media(max-width:550px){.python-ui .hero2{padding:32px 0}.python-ui .o-menu-date{align-items:flex-start}.python-ui .o-menu-date-options{flex-wrap:wrap}.python-ui .o-main{overflow-x:hidden}.python-ui .o-table-wrap{overflow-x:auto}.python-ui .brand-name{display:none}}
+@media(max-width:900px){.python-ui .site-nav{display:none!important}.python-ui .nav-toggle{display:inline-grid!important}.python-ui .head-inner{flex-wrap:nowrap}.python-ui .o-tools{flex-wrap:wrap}}
+@media(max-width:550px){.python-ui .o-menu-date{align-items:flex-start}.python-ui .o-menu-date-options{flex-wrap:wrap}.python-ui .o-main{overflow-x:hidden}.python-ui .o-table-wrap{overflow-x:auto}}
 
 .python-ui button.o-icon-btn{border:0}.python-ui button.o-icon-btn:not(:hover){background:transparent}
 @media(max-width:999px){.python-ui .site-nav{display:none!important}.python-ui .nav-toggle{display:inline-grid!important}}
@@ -117,3 +117,11 @@
 .php-menu-page>.menu-page-intro{margin-top:0}
 .python-ui .php-menu-page .php-menu-items{padding-top:0;padding-bottom:24px}
 @media(max-width:600px){.python-ui .php-menu-page.php-store-section{padding-top:16px}}
+
+/* Current Python components: preserve the mobile brand and normal meal rhythm. */
+.python-ui .brand-name{display:inline}
+.python-ui .hero2{padding:clamp(2rem,5vw,4.5rem) 0 0}
+.python-ui .php-menu-items{padding:0}
+.python-ui .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media(max-width:550px){.python-ui .brand-logo{max-width:62px}.python-ui .brand-name{font-size:1rem}.python-ui .brand{gap:10px}}
+@media(max-width:360px){.python-ui .head-actions{gap:5px}.python-ui .brand-logo{max-width:48px}.python-ui .brand-name{font-size:.9rem}}

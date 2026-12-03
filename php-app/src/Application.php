@@ -115,7 +115,7 @@ final class Application {
         if (preg_match('~^/item/(\d+)/$~', $path, $match)) {
             $item = $this->store->item((int)$match[1]);
             if (!$item['active']) throw new HttpError(404, 'Item not available.');
-            $this->render('item', compact('item')); return;
+            $related=(new PublicCatalog($this->store))->related($item);$this->render('item', compact('item','related')); return;
         }
         if ($path === '/cart/') {
             try{$quote=Cart::quote($this->store);}catch(HttpError $exception){$this->render('cart-stale',['error'=>$exception->getMessage()]);return;} $delivery = null; $error = '';
@@ -134,7 +134,7 @@ final class Application {
         if ($path === '/about/' || preg_match('~^/p/([a-z0-9-]+)/$~', $path, $match)) {
             $slug = $path === '/about/' ? 'about' : $match[1];
             $page = $this->db->one('SELECT * FROM content_page WHERE tenant_id=? AND published AND slug=?', [$this->store->id(), $slug]) ?? throw new HttpError(404, 'Page not found.');
-            $this->render($path==='/about/'?'about':'page', compact('page')); return;
+            $this->render($slug==='about'?'about':'page', compact('page')); return;
         }
         throw new HttpError(404, 'Page not found.');
     }
@@ -190,7 +190,7 @@ final class Application {
             }
             $form_error='';
             if ($method === 'POST') {
-                try{$resources->save($key, $id, $_POST, $_FILES); $_SESSION['notice'] = 'Saved successfully.'; redirect('/manage/' . $key . '/'.($key==='categories'?'?category_view=custom':''));}
+                try{$resources->save($key, $id, $_POST, $_FILES); $_SESSION['notice'] = 'Saved successfully.'; redirect(isset($_POST['save_add'])?'/manage/'.$key.'/new/':'/manage/' . $key . '/'.($key==='categories'?'?category_view=custom':''));}
                 catch(HttpError|\InvalidArgumentException $error){if($error instanceof HttpError&&$error->status!==422)throw $error;$form_error=$error->getMessage();http_response_code(422);$record=array_replace($record,$_POST);}
             }
             $this->render('resource-edit', compact('key', 'spec', 'id', 'record','form_error'), true); return;
@@ -216,6 +216,7 @@ final class Application {
     private function render(string $view, array $data = [], ?bool $admin = false): void {
         $store = $this->store; $website=new Content($store); $user = $this->user; $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
         $notice = $_SESSION['notice'] ?? ''; unset($_SESSION['notice']);
+        if(!$admin&&$view!=='login'){$publicCatalog=new PublicCatalog($store);$shelves=$publicCatalog->shelves();}
         extract($data, EXTR_SKIP);
         ob_start(); require ANNAM_ROOT . '/views/' . $view . '.php'; $content = ob_get_clean();
         if ($view === 'login') { echo $content; return; }

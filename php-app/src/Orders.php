@@ -6,7 +6,9 @@ final class Orders {
     public const FLOW=['placed'=>['confirmed'],'confirmed'=>['preparing'],'preparing'=>['out_for_delivery'],'out_for_delivery'=>['delivered'],'delivered'=>[],'cancelled'=>[]];
     public function __construct(private Store $store) {}
     public function get(int $id,bool $lock=false): array {
-        return OrderReferences::present($this->store,Store::json($this->store->row('orders_order',$id,$lock),['items','address','pricing','buyer_gst']));
+        $order=OrderReferences::present($this->store,Store::json($this->store->row('orders_order',$id,$lock),['items','address','pricing','buyer_gst']));
+        $labels=[];foreach($order['items'] as $line){$label=trim((string)($line['meal_label']??ucfirst($line['meal_key']??'')));if($label!==''&&!in_array($label,$labels,true))$labels[]=$label;}
+        $order['meal_label']=implode(' + ',$labels)?:($order['slot_id']?$this->store->slot((int)$order['slot_id'])['label']:'Snacks');return $order;
     }
     public function all(?string $channel=null,string $query=''): array {
         $sql='SELECT o.*,c.name AS customer_name,c.phone AS customer_phone FROM orders_order o JOIN orders_customer c ON c.id=o.customer_id AND c.tenant_id=o.tenant_id WHERE o.tenant_id=?';$params=[$this->store->id()];

@@ -742,6 +742,23 @@ try {
         check($orders->get((int)$order['id'])['order_no']===$expected,'Legacy backfill failed');check($db->one('SELECT buyer,seller,lines,total,payment_ref FROM billing_invoice WHERE tenant_id=? AND id=?',[$store->id(),$invoice['id']])===$before,'Backfill rewrote issued snapshot');check($billing->get((int)$invoice['id'])['buyer']['order_no']===$expected,'Legacy reprint still shows old order');
         $nextToken=bin2hex(random_bytes(16));$_SESSION['staff_tokens'][$nextToken]=time();$next=$orders->staff(['token'=>$nextToken,'name'=>'Next year reference','phone'=>'919432101235','zone_id'=>'collection','booking_lines'=>[['item'=>$shop,'quantity'=>1,'meal'=>'snacks']]],'tester');$qualified=Annam\OrderReferences::assign($db,$store->id(),(int)$next['id'],$store->tenant['slug'],'27-28',(int)$invoice['sequence_no']);check(str_contains($qualified,'-27-28-'),'Repeated year sequence collided');
     });
+    test('public shelves count active shop descendants including sold out and exclude hidden and foreign products',function()use($store,$resources,$db,$other){
+        $parent=$resources->save('categories',null,['name'=>'Public shelf fixture','slug'=>'public-shelf-fixture','active'=>1]);
+        $child=$resources->save('categories',null,['name'=>'Public child fixture','slug'=>'public-child-fixture','active'=>1]);
+        $db->rows('UPDATE catalog_menucategory SET parent_id=? WHERE tenant_id=? AND id=?',[$parent,$store->id(),$child]);
+        $ids=[];foreach(['Visible','Sold out','Hidden'] as $i=>$name)$ids[]=$resources->save('dishes',null,['name'=>$name,'price'=>'12','category_id'=>$child,'fulfilment'=>'courier','active'=>$i!==2,'in_stock'=>$i===0,'is_veg'=>1]);
+        $public=new Annam\PublicCatalog($store);$shelves=array_column($public->shelves(),null,'id');
+        check($shelves[$parent]['item_count']===2&&!isset($shelves[$child]),'Counts hid sold-out items or exposed child shelves');
+        check(array_column($public->children($parent),'id')===[$child],'Child navigation missing');
+        $db->rows('UPDATE catalog_menuitem SET tenant_id=? WHERE tenant_id=? AND id=?',[$other,$store->id(),$ids[0]]);
+        $shelves=array_column((new Annam\PublicCatalog($store))->shelves(),null,'id');check($shelves[$parent]['item_count']===1,'Foreign product leaked into shelf counts');
+    });
+    test('related products include sold out siblings with photos but never hidden unrelated or foreign products',function()use($store,$resources,$db,$other){
+        $category=$resources->save('categories',null,['name'=>'Related shelf fixture','slug'=>'related-shelf-fixture','active'=>1]);$ids=[];
+        foreach(['Current','Sibling','Hidden','No photo','Foreign'] as $i=>$name){$id=$resources->save('dishes',null,['name'=>$name,'price'=>'15','fulfilment'=>'courier','category_id'=>$category,'active'=>$i!==2,'in_stock'=>0]);$ids[]=$id;if($i!==3)$db->rows('UPDATE catalog_menuitem SET image=? WHERE tenant_id=? AND id=?',['menu/related-fixture.jpg',$store->id(),$id]);}
+        $db->rows('UPDATE catalog_menuitem SET tenant_id=? WHERE tenant_id=? AND id=?',[$other,$store->id(),$ids[4]]);
+        $related=(new Annam\PublicCatalog($store))->related($store->item($ids[0]));check(array_column($related,'id')===[$ids[1]],'Related products included hidden, unpictured, current or foreign records');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

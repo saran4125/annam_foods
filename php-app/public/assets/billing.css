@@ -87,3 +87,7 @@
 .billing-ui .o-rows li>span{min-width:0;overflow-wrap:anywhere}.billing-ui .o-flash-error{background:#fff0ed;border-color:#e6b5a9;color:#8c3327}
 
 .b-payment-collection{margin-top:20px;padding:14px 16px;border:1px solid #e5d8ca;border-radius:12px}.b-payment-collection summary{cursor:pointer;font-weight:700}.b-payment-collection[open] summary{margin-bottom:12px}.b-payment-collection .o-input{margin:10px 0}
+
+.b-invoice-ready{flex-basis:100%;margin:0 0 4px}
+.b-bill-links>p,.b-bill-links>details,.b-bill-links>form{flex-basis:100%}
+.b-bill-links .b-payment-collection{width:100%;box-sizing:border-box}

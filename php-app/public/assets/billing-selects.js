@@ -12,7 +12,7 @@
     const originalLabels=[...select.labels];
     const label=originalLabels[0]?.cloneNode(true);
     label?.querySelectorAll('select,input,textarea,[aria-hidden="true"]').forEach(node=>node.remove());
-    const labelText=(label?.textContent || select.name).replace(/\*/g,'').replace(/\s+/g,' ').trim() || select.name;
+    const labelText=(label?.querySelector(':scope > span')?.textContent || label?.textContent || select.name).replace(/\*/g,'').replace(/\s+/g,' ').trim() || select.name;
     // Avoid placing interactive dropdown buttons inside the old wrapping label.
     if(select.parentElement.tagName==='LABEL'){
       const wrapper=select.parentElement;

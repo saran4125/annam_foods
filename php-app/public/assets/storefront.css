@@ -86,7 +86,8 @@ html{scroll-behavior:smooth;scroll-padding-top:calc(var(--header-h) + 64px)}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-/* Keep redirected form navigation visible in Chromium. */
+/* Keep document navigation visible: cross-document view transitions can leave
+   redirected form submissions blank in Chromium. */
 
 body{
   margin:0;
@@ -1380,3 +1381,37 @@ h3{font-weight:600}
 
 /* Long kitchen names must leave room for the mobile checkout navigation. */
 @media(max-width:999px){.head-inner{grid-template-columns:minmax(0,1fr) auto}.brand{min-width:0;max-width:100%}.brand-name{min-width:0;overflow:hidden;text-overflow:ellipsis}.brand-mark,.brand-logo{flex-shrink:0}.brand-logo{max-width:90px}}
+
+.shop-category-scroll{display:flex;align-items:center;gap:10px;margin-bottom:24px;min-width:0}
+.shop-category-scroll .shelf-tabs{flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap;margin:0}
+.category-arrow{flex:0 0 42px;width:42px;height:42px;border:1px solid #dccdbe;border-radius:50%;background:#fff;color:#1a1410;font:700 23px/1 system-ui;cursor:pointer}
+.category-arrow:disabled{opacity:.35;cursor:default}.category-arrow[hidden]{display:none}
+.shop-tools{margin-top:24px;margin-bottom:32px}
+@media(max-width:600px){.shop-category-scroll{gap:6px}.category-arrow{flex-basis:36px;width:36px;height:36px}.shop-tools{margin-top:18px;margin-bottom:24px}}
+
+/* Compact shop heading: category names already appear in the page title. */
+.shop-head .page-intro{margin-top:24px;margin-bottom:24px}
+@media(max-width:600px){.shop-head .page-intro{margin-top:16px;margin-bottom:18px}.shop-head .section-kicker{margin-bottom:8px}}
+
+/* Balanced product pagination, independent of category tabs. */
+.shop-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:16px;max-width:480px;margin:32px auto}
+.shop-pagination .page-previous{justify-self:end}.shop-pagination .page-next{justify-self:start}
+.shop-pagination .tab{min-height:44px;min-width:104px;justify-content:center;white-space:nowrap;box-sizing:border-box}
+.shop-pagination .page-status{font-size:.9rem;font-weight:600;white-space:nowrap;text-align:center}
+.shop-pagination [aria-disabled="true"]{opacity:.4;cursor:default}
+@media(max-width:600px){.shop-pagination{gap:8px;margin:24px auto}.shop-pagination .tab{min-width:0;padding:10px 12px;font-size:.85rem}.shop-pagination .page-status{font-size:.8rem}}
+
+/* Keep section boundaries compact without squeezing their content. */
+[data-home-section] :is(.feature,.story-band,.stats,.closing,.spotlight,.offers){margin-top:32px}
+[data-home-section] .section-head{margin-top:32px;margin-bottom:20px}
+[data-home-section] .story-band{padding-top:24px;padding-bottom:24px}
+[data-home-section] .feature{padding-top:32px;padding-bottom:32px}
+[data-home-section] .closing-main{padding-top:32px;padding-bottom:24px}
+.menu-page-intro{margin:24px 0}
+.menu-page-intro+.filters{margin-top:0;margin-bottom:20px}
+@media(max-width:600px){
+[data-home-section] :is(.feature,.story-band,.stats,.closing,.spotlight,.offers){margin-top:24px}
+[data-home-section] .section-head{margin-top:24px;margin-bottom:16px}
+[data-home-section] .feature,[data-home-section] .closing-main{padding-top:24px;padding-bottom:24px}
+.menu-page-intro{margin:16px 0 20px}
+}

@@ -80,3 +80,20 @@ hosted PHP server.
 
 For the separately downloadable fresh-install SQLite database and its verification
 limits, see [DATABASE-RELEASE.md](DATABASE-RELEASE.md).
+
+## December 2026 parity update
+
+The 3 December Python/PHP audit is the current storefront reference. PHP now
+shares the current storefront styles and compact management controls, shop/search
+headings, counted parent shelves and child navigation, descriptive product cards,
+related products, rich About page at both existing URLs, mobile branding and menu
+accessibility, saved-menu notices, manual booking fields and invoice-ready state.
+Shop shelf counts include on-sale sold-out products, with tenant-scoped related
+products and catalog queries. Existing products, orders, immutable invoices,
+provider settings and meal schedules are preserved.
+
+Validation: full PostgreSQL Django suites, native PHP behavioral checks against
+PostgreSQL and SQLite, and Playwright MCP captures at 320, 390, 768 and 1440 pixels.
+Banner visibility and courier settings are deployment configuration, not schema
+migrations or hardcoded data changes. Payment provider execution stays governed
+by the existing private runtime flags.
