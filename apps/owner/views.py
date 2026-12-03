@@ -6,6 +6,7 @@ Everything runs inside the request's tenant context: a pk from another kitchen
 is simply a 404.
 """
 import os
+from apps.orders.references import reference_query
 from dataclasses import dataclass, field
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -540,7 +541,7 @@ def orders(request):
         qs = qs.filter(status=status)
     query = request.GET.get("q", "").strip()[:40]
     if query:
-        qs = qs.filter(Q(order_no__icontains=query) | Q(staff_invoice_number__icontains=query) | Q(customer__phone__icontains=query)
+        qs = qs.filter(reference_query(query) | Q(staff_invoice_number__icontains=query) | Q(customer__phone__icontains=query)
                        | Q(customer__name__icontains=query) | Q(address__recipient_name__icontains=query))
     from .order_groups import grouped_orders, label_orders
     qs, groups = grouped_orders(qs, selected=request.GET.get("meal_group", "all"), query=query, status=status, sort=sort)
@@ -558,7 +559,7 @@ def order_detail(request, pk):
         try:
             advance_status(order, request.POST.get("to", ""), actor=f"owner:{request.user.username}",
                            note=request.POST.get("note", "")[:200])
-            messages.success(request, f"{order.order_no} is now {order.get_status_display().lower()}.")
+            messages.success(request, f"{order.display_order_no} is now {order.get_status_display().lower()}.")
         except InvalidTransition as exc:
             messages.error(request, str(exc))
         return redirect("owner:order", pk=pk)
@@ -679,7 +680,7 @@ def bill_detail(request, pk):
         from apps.billing.pdf import invoice_pdf
         response=HttpResponse(invoice_pdf(invoice),content_type='application/pdf')
         from apps.billing.documents import document_filename
-        response['Content-Disposition']=f'attachment; filename="{document_filename(invoice.buyer.get("order_no") or invoice.number)}"'
+        response['Content-Disposition']=f'attachment; filename="{document_filename(invoice.order_reference or invoice.number)}"'
         response['Cache-Control']='private, no-store'
         return response
     return render(request, "owner/bill.html", {"invoice": invoice})

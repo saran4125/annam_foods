@@ -120,6 +120,7 @@ class Address(TenantOwnedModel):
 
 class Order(TenantOwnedModel):
     order_no = models.CharField(max_length=24, db_index=True)
+    invoice_order_no = models.CharField(max_length=24, blank=True, default="", db_index=True)
     customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="orders")
     channel = models.CharField(max_length=12, choices=Channel.choices)
     source = models.CharField(max_length=24, choices=OrderSource.choices, default=OrderSource.STOREFRONT)
@@ -160,6 +161,7 @@ class Order(TenantOwnedModel):
         ordering = ["-placed_at"]
         constraints = [
             models.UniqueConstraint(fields=["tenant", "order_no"], name="uniq_tenant_order_no"),
+            models.UniqueConstraint(fields=["tenant", "invoice_order_no"], condition=~models.Q(invoice_order_no=""), name="uniq_invoice_order_reference"),
             models.UniqueConstraint(
                 fields=["tenant", "external_ref"],
                 condition=~models.Q(external_ref=""),
@@ -170,6 +172,15 @@ class Order(TenantOwnedModel):
             models.Index(fields=["tenant", "delivery_date", "slot"], name="idx_order_service"),
             models.Index(fields=["tenant", "-placed_at"], name="idx_order_recent"),
         ]
+
+    @property
+    def display_order_no(self):
+        if self.invoice_order_no:
+            return self.invoice_order_no
+        from apps.tenancy.context import get_current_tenant
+        tenant = get_current_tenant()
+        prefix = (tenant if tenant and tenant.pk == self.tenant_id else self.tenant).slug.upper()[:10]
+        return f'{prefix}-P{self.pk:05d}'
 
     def __str__(self):
         return self.order_no

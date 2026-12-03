@@ -26,12 +26,12 @@ def notice(tenant, order, body, key):
         # Held rows are never selected by the sender while WhatsApp is offline.
         import re
         phone=re.sub(r'\D','',phone)
-        payload=text(f'Order {order.order_no}\n{body}')
+        payload=text(f'Order {order.display_order_no}\n{body}')
         if enabled:
             name=settings.get(f'courier_{role}_template')
             if not name:
                 raise OrderError('Configure approved customer and team WhatsApp templates before enabling courier notifications.')
-            payload=template(name,settings.get('courier_template_language') or 'en',params=[order.order_no,body])
+            payload=template(name,settings.get('courier_template_language') or 'en',params=[order.display_order_no,body])
         message = queue(tenant,phone,payload,purpose='courier_'+role,dedupe_key=f'courier:{order.pk}:{key}:{role}')
         if not enabled and message.status == MessageStatus.PENDING:
             message.status=MessageStatus.HELD
@@ -101,6 +101,6 @@ def release_courier_drafts(tenant):
         role=message.purpose.removeprefix('courier_')
         order=Order.objects.get(pk=int(message.dedupe_key.split(':')[1]))
         body=message.payload.get('body','').partition('\n')[2]
-        message.payload=template(settings['courier_'+role+'_template'],settings.get('courier_template_language') or 'en',params=[order.order_no,body])
+        message.payload=template(settings['courier_'+role+'_template'],settings.get('courier_template_language') or 'en',params=[order.display_order_no,body])
         message.status=MessageStatus.PENDING;message.save(update_fields=['status','payload']);WhatsAppMessage.objects.filter(outbound=message).update(status='queued');count+=1
     return count

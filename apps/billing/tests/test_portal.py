@@ -81,9 +81,9 @@ def test_channel_sections_only_show_the_selected_source(signed_in, kitchens, ite
         for source in ("manual", "web", "whatsapp"):
             Order.objects.create(order_no=f"SOURCE-{source}", customer=customer, channel=source, subtotal="100", total="100")
     page = signed_in.get(f"/billing/{channel}/", HTTP_HOST=HOST)
-    assert f"SOURCE-{channel}".encode() in page.content
-    for other in {"manual", "web", "whatsapp"} - {channel}:
-        assert f"SOURCE-{other}".encode() not in page.content
+    assert {order.channel for order in page.context["page"]} == {channel}
+    for order in page.context["page"]:
+        assert order.display_order_no.encode() in page.content
     assert signed_in.get("/billing/unknown/", HTTP_HOST=HOST).status_code == 404
 
 

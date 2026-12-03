@@ -77,6 +77,10 @@ class Invoice(TenantOwnedModel):
             ),
         ]
 
+    @property
+    def order_reference(self):
+        return self.order.display_order_no if self.order_id else self.buyer.get('order_no', '')
+
     IMMUTABLE_FIELDS = (
         "kind", "series", "number", "financial_year", "sequence_no", "order_id",
         "original_id", "seller", "buyer", "lines", "taxable", "cgst", "sgst",

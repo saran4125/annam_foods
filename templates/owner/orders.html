@@ -28,7 +28,7 @@
   <tbody data-stagger>
   {% for o in page %}
   <tr>
-    <td><a class="o-row-title" href="{% url 'owner:order' o.pk %}">{{ o.order_no }}{% if o.is_test_payment %} <span class="o-pill">TEST</span>{% endif %}</a><small class="o-sub">{{ o.placed_at|date:"j M, g:i A" }}</small></td>
+    <td><a class="o-row-title" href="{% url 'owner:order' o.pk %}">{{ o.display_order_no }}{% if o.is_test_payment %} <span class="o-pill">TEST</span>{% endif %}</a><small class="o-sub">{{ o.placed_at|date:"j M, g:i A" }}</small></td>
     <td>{% if o.staff_invoice_id %}<a class="o-row-title" href="{% url 'owner:bill' o.staff_invoice_id %}">{{ o.staff_invoice_number }}</a><small class="o-sub"><a href="{% url 'owner:bill' o.staff_invoice_id %}" target="_blank" rel="noopener">Open / print</a></small>{% else %}<span class="o-muted">Not issued</span>{% endif %}</td>
     <td>{{ o.buyer_name|default:"—" }}<small class="o-sub">{{ o.buyer_phone }}</small></td>
     <td><strong class="order-meal-label">{{ o.staff_meal_label }}</strong>{% if o.delivery_date %}<small class="o-sub">{{ o.delivery_date|date:"D, j M" }}</small>{% endif %}</td>

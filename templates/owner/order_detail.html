@@ -1,7 +1,7 @@
 {% extends "owner/base.html" %}
 {% load storefront_extras payment_tags %}
-{% block title %}{{ order.order_no }}{% endblock %}
-{% block heading %}<a class="o-crumb" href="{% url 'owner:orders' %}">← Orders</a><h1>{{ order.order_no }}</h1><p>Placed {{ order.placed_at|date:"j M Y, g:i A" }} · {{ order.get_channel_display }}</p>{% endblock %}
+{% block title %}{{ order.display_order_no }}{% endblock %}
+{% block heading %}<a class="o-crumb" href="{% url 'owner:orders' %}">← Orders</a><h1>{{ order.display_order_no }}</h1><p>Placed {{ order.placed_at|date:"j M Y, g:i A" }} · {{ order.get_channel_display }}</p>{% endblock %}
 {% block content %}{% include "owner/_courier_charge.html" %}{% payment_summary order as online %}{% if online %}{% include 'payments/_staff_payment.html' %}{% endif %}
 <section class="o-card">
 <h2>Payment &amp; bill</h2>

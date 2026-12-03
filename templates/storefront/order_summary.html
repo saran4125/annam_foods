@@ -1,5 +1,5 @@
 {% extends 'base.html' %}{% load storefront_extras %}
-{% block title %}Order summary · {{ order.order_no }}{% endblock %}
+{% block title %}Order summary · {{ order.display_order_no }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static_v 'css/receipt.css' %}"><style>@media print{.site-head,.site-foot,.ticker,.wa-float{display:none!important}.wrap{width:100%;max-width:none;margin:0;padding:0}}</style>{% endblock %}
 {% block content %}{% include "billing/_invoice_body.html" %}<div class="bill-actions"><a href="{% url 'storefront:checkout_complete' reference %}">Back to order</a><a href="{% url 'storefront:order_summary_pdf' reference %}" data-pdf-source="{{ request.path }}" data-pdf-filename="order-summary.pdf">Download PDF</a><button type="button" onclick="window.print()">Print / Save PDF</button></div>{% endblock %}
 {% block scripts %}<script src="{% static_v 'js/receipt-export.js' %}" data-pdf-library="{% static_v 'js/html2pdf-0.14.0.bundle.min.js' %}" defer></script>{% endblock %}

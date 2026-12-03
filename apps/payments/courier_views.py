@@ -33,7 +33,7 @@ def payment(request,reference):
     intent=guest_payment(request,reference)
     if intent.state!='ready':return redirect('storefront:checkout_complete',reference=reference)
     options={'key':intent.key_id,'order_id':intent.provider_order_id,'amount':intent.amount,'currency':intent.currency,
-        'name':request.tenant.config.brand_name or request.tenant.name,'description':'Courier charge for '+intent.charge.order.order_no}
+        'name':request.tenant.config.brand_name or request.tenant.name,'description':'Courier charge for '+intent.charge.order.display_order_no}
     return render(request,'payments/courier_payment.html',{'intent':intent,'reference':reference,'options':options})
 
 

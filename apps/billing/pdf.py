@@ -94,14 +94,14 @@ def invoice_pdf(invoice):
     if bill['address_lines']:shipping.extend(para(line,bold=True,size=10) for line in bill['address_lines'])
     if bill['delivery_date']:shipping.append(para(('Collection' if bill['collection'] else 'Delivery')+': '+bill['delivery_date'].strftime('%d-%m-%Y'),size=8))
     if buyer.get('gstin'):shipping.append(para('GSTIN: '+buyer['gstin']))
-    order_meta=[para('Order No: '+str(buyer.get('order_no','')),bold=True,size=8,align=TA_RIGHT)]
+    order_meta=[para('Order No: '+str(bill['order_reference']),bold=True,size=8,align=TA_RIGHT)]
     if buyer.get('slot'):order_meta.append(para('Meal: '+buyer['slot'],size=8,align=TA_RIGHT))
     addresses=table([[shipping,order_meta]],[width*.70,width*.30]);addresses.setStyle(TableStyle([('LINEBELOW',(0,0),(-1,-1),.5,colors.grey)]))
     story=[header,Spacer(1,6),addresses,Spacer(1,10)]
     rows=[[para('Credited items' if bill['is_credit'] else 'Item',bold=True),para('Quantity',bold=True,size=8,align=TA_CENTER),para('Unit price',bold=True,align=TA_RIGHT),para('Total',bold=True,align=TA_RIGHT)]]
     for line in bill['product_lines']:
         description=[para(line['description'],bold=True,size=11)]
-        if bill['is_credit']:description.append(para('Original order: '+str(buyer.get('order_no','')),size=8))
+        if bill['is_credit']:description.append(para('Original order: '+str(bill['order_reference']),size=8))
         if line.get('meal_label'):description.append(para(line['meal_label'],size=9))
         if line['discount_amount']:description.append(para('Discount: '+money(line['discount_amount']),size=8))
         if bill['tax_registered']:description.append(para(f"Taxable: {money(line['taxable'])} · GST {line['tax_rate']}%: {money(line['tax'])}",size=8))
@@ -144,7 +144,7 @@ def test_receipt_pdf(order):
     rows.extend((f"{line['name']} · {line['quantity']} × ₹{line['unit_price']}", f"₹{line['line_total']}") for line in order.items)
     rows.extend([('Delivery', f'₹{order.delivery_fee}'), ('Simulated total', f'₹{order.total}')])
     return _document('TEST / SIMULATED PAYMENT / NOT AN INVOICE',
-                     [order.order_no, order.buyer_name, 'No real money collected. No financial invoice number allocated.'], rows)
+                     [order.display_order_no, order.buyer_name, 'No real money collected. No financial invoice number allocated.'], rows)
 
 
 def order_summary_pdf(order):

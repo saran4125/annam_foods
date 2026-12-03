@@ -1,3 +1,4 @@
+from apps.orders.references import reference_query
 from django.views.decorators.cache import never_cache
 from apps.orders.services import OrderError
 """Tenant-scoped staff billing portal, separate from store management."""
@@ -83,7 +84,7 @@ def channel_orders(request, channel):
         Prefetch("invoices", queryset=Invoice.objects.exclude(kind="credit_note"), to_attr="billing_invoices"))
     orders=invoice_orders(orders,sort)
     if query:
-        orders = orders.filter(Q(order_no__icontains=query) | Q(staff_invoice_number__icontains=query) | Q(customer__name__icontains=query) | Q(customer__phone__icontains=query) | Q(address__recipient_name__icontains=query))
+        orders = orders.filter(reference_query(query) | Q(staff_invoice_number__icontains=query) | Q(customer__name__icontains=query) | Q(customer__phone__icontains=query) | Q(address__recipient_name__icontains=query))
     if status == "unpaid":
         orders = orders.exclude(payment_status="paid")
     elif status == "paid":
@@ -198,7 +199,7 @@ def bill_detail(request, pk):
         from apps.billing.pdf import invoice_pdf
         response=HttpResponse(invoice_pdf(invoice),content_type='application/pdf')
         from apps.billing.documents import document_filename
-        response['Content-Disposition']=f'attachment; filename="{document_filename(invoice.buyer.get("order_no") or invoice.number)}"'
+        response['Content-Disposition']=f'attachment; filename="{document_filename(invoice.order_reference or invoice.number)}"'
         response['Cache-Control']='private, no-store'
         return response
     return render(request, "owner/bill.html", {"invoice": invoice, "billing_portal": True, "portal_base": "billing/base.html"})

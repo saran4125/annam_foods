@@ -52,6 +52,7 @@ def invoice_payment(invoice):
 
 def receipt_details(invoice):
     seller, buyer = invoice.seller, invoice.buyer
+    order_reference = getattr(invoice, 'order_reference', None) or buyer.get('order_no', '')
     # New bills keep the logo at issuance. Older bills use their store's current
     # logo without rewriting any issued financial or legal information.
     image = seller.get('logo_url')
@@ -111,7 +112,7 @@ def receipt_details(invoice):
     is_summary=invoice.kind == 'order_summary'
     settlement=invoice.summary_payment if is_summary else invoice_payment(invoice)
     header_cod=invoice.payment_mode == PaymentMode.COD and not settlement['payment_received'] and not settlement['payment_refunded'] and invoice.kind != 'credit_note'
-    return {**settlement, 'header_cod':header_cod, 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
+    return {**settlement, 'order_reference':order_reference, 'header_cod':header_cod, 'logo_url': logo_url(image), 'tagline': tagline, 'delivery_date': delivery_date,
             'address_lines': address_lines, 'billing_address_lines':billing_address_lines, 'document_title':'ORDER SUMMARY' if is_summary else document_title, 'product_lines':product_lines,
             'is_summary':is_summary, 'summary_adjustment':getattr(invoice,'summary_adjustment',Decimal('0')),
             'summary_payment_label':getattr(invoice,'summary_payment_label',''),
@@ -138,7 +139,7 @@ def order_summary_document(order):
                   tagline=order.tenant.config.tagline,logo_url=theme.get('billing_logo_url') or theme.get('logo_url') or BILL_LOGO)
     buyer={'name':order.address.get('recipient_name') or order.customer.name,
            'phone':order.address.get('phone') or order.customer.phone,'delivery_address':order.address,
-           'order_no':order.order_no,'slot':order.meal_label,
+           'order_no':order.display_order_no,'slot':order.meal_label,
            'delivery_date':order.delivery_date.isoformat() if order.delivery_date else '',
            **{key:order.buyer_gst.get(key,'') for key in ('business_name','billing_address','gstin')}}
     lines=[{'description':line['name'],'quantity':line['quantity'],'unit_price':line['unit_price'],
@@ -146,7 +147,7 @@ def order_summary_document(order):
     lines.append({'description':'Delivery fee','quantity':1,'unit_price':str(order.delivery_fee),
                   'taxable':str(order.delivery_fee),'tax':'0','discount':'0','sac':''})
     paid=order.payment_status=='paid';refunded=order.payment_status=='refunded'
-    return SimpleNamespace(kind='order_summary',number=order.order_no,issued_at=order.placed_at,
+    return SimpleNamespace(kind='order_summary',number=order.display_order_no,issued_at=order.placed_at,
         tenant=order.tenant,buyer=buyer,seller=seller,lines=lines,total=order.total,items_subtotal=order.subtotal,
         round_off=Decimal('0'),payment_mode=order.payment_mode,amount_words=_amount_words(order.total),
         summary_adjustment=order.total-order.subtotal-order.delivery_fee,

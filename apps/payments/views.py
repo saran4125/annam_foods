@@ -51,7 +51,7 @@ def payment(request, reference):
     if intent.state != 'ready' or intent.order.payment_status in ('paid', 'refunded') or intent.order.status == 'cancelled':
         return redirect('storefront:checkout_complete', reference=reference)
     options = {'key': intent.key_id, 'order_id': intent.provider_order_id, 'amount': intent.amount, 'currency': intent.currency,
-        'name': request.tenant.config.brand_name or request.tenant.name, 'description': intent.order.order_no,
+        'name': request.tenant.config.brand_name or request.tenant.name, 'description': intent.order.display_order_no,
         'prefill': {'name': intent.order.buyer_name, 'contact': intent.order.buyer_phone,
                     'email': intent.order.address.get('email', '')}}
     return render(request, 'payments/payment.html', {'intent': intent, 'options': options, 'reference': reference})
@@ -185,10 +185,10 @@ def customer_pdf(request, reference):
     if intent and intent.mode == 'test':
         if intent.state != 'captured' or order.payment_status != 'paid':
             raise Http404
-        data, filename = test_receipt_pdf(order), document_filename(order.order_no, 'TEST-receipt')
+        data, filename = test_receipt_pdf(order), document_filename(order.display_order_no, 'TEST-receipt')
     else:
         invoice = get_object_or_404(Invoice.objects.exclude(kind=InvoiceKind.CREDIT_NOTE), order=order)
-        data, filename = invoice_pdf(invoice), document_filename(order.order_no)
+        data, filename = invoice_pdf(invoice), document_filename(order.display_order_no)
     response = HttpResponse(data, content_type='application/pdf')
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response['X-Content-Type-Options'] = 'nosniff'

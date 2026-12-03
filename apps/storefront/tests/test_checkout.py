@@ -47,7 +47,7 @@ def test_meal_checkout_creates_one_unpaid_website_order_and_private_confirmation
         assert order.address['pincode'] == '641001'
         assert OrderEvent.objects.filter(order=order).count() == 1
     receipt = client.get(response['Location'], HTTP_HOST=HOST)
-    assert order.order_no.encode() in receipt.content
+    assert order.display_order_no.encode() in receipt.content
     assert 'no-store' in receipt['Cache-Control']
     assert Client().get(response['Location'], HTTP_HOST=HOST).status_code == 404
     assert b'data-testid="cart-empty"' in client.get('/cart/', HTTP_HOST=HOST).content
@@ -310,14 +310,15 @@ def test_website_order_appears_in_admin_and_website_billing(client, kitchen, men
     prepare(client, menu)
     assert client.post('/checkout/', placedata(review(client)), HTTP_HOST=HOST).status_code == 302
     with tenant_context(kitchen):
-        number = Order.objects.get().order_no
+        saved_order = Order.objects.get()
+        number = saved_order.display_order_no
     user = get_user_model().objects.create_user(username='order-reviewer')
     TenantUser.all_tenants.create(tenant=kitchen, user=user, role='owner')
     client.force_login(user)
     assert number.encode() in client.get('/manage/orders/', HTTP_HOST=HOST).content
     # Billing keeps its own staff login policy; the same tenant order book is used.
     with tenant_context(kitchen):
-        assert Order.objects.filter(channel='web', order_no=number).exists()
+        assert Order.objects.filter(channel='web', pk=saved_order.pk).exists()
 
 
 @pytest.mark.parametrize('pin', ['', '625001'])

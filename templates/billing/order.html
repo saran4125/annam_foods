@@ -1,5 +1,5 @@
 {% extends "billing/base.html" %}{% load storefront_extras payment_tags %}
-{% block heading %}<h1>{{ order.order_no }}</h1><p>{{ order.get_channel_display }} · {{ order.get_payment_status_display }}</p>{% endblock %}
+{% block heading %}<h1>{{ order.display_order_no }}</h1><p>{{ order.get_channel_display }} · {{ order.get_payment_status_display }}</p>{% endblock %}
 {% block content %}{% payment_summary order as online %}{% if online %}{% include 'payments/_staff_payment.html' %}{% endif %}<p><a href="{% url 'billing:channel' order.channel %}">← Back to source orders</a></p>
 <section class="o-card"><h2>{{ order.buyer_name }}</h2><p>{{ order.buyer_phone }}</p><p>{% for key, value in order.address.items %}{{ value }} {% endfor %}</p><ul class="o-rows o-rows-static">{% for line in order.items %}<li><span>{{ line.name }} · {{ line.quantity }} × ₹{{ line.unit_price }}</span><b>₹{{ line.line_total }}</b></li>{% endfor %}</ul><p>Subtotal ₹{{ order.subtotal|money }} · Delivery ₹{{ order.delivery_fee|money }} · Discount ₹{{ order.discount|money }}</p><h2>Total ₹{{ order.total|money }}</h2><p>Delivery: {{ order.get_status_display }} · <a href="{% url 'owner:order' order.pk %}">Manage delivery</a></p></section>
 <section class="o-card"><h2>Payment &amp; bill</h2>

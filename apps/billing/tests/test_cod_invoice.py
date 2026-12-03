@@ -50,7 +50,7 @@ def test_legacy_decimal_total_is_preserved_when_today_rounding_differs(billing_o
         assert sum(Decimal(line['taxable'])+Decimal(line['tax']) for line in invoice.lines)==invoice.total
         assert issue_cod_invoice(order,actor='test').pk==invoice.pk
         # A frozen explicit rounding policy is still enforced for newer orders.
-        second=Order.objects.get(pk=order.pk);second.pk=None;second.order_no='EXPLICIT-ROUNDING';second.pricing={'round_total':True};second.save()
+        second=Order.objects.get(pk=order.pk);second.pk=None;second.invoice_order_no='';second.order_no='EXPLICIT-ROUNDING';second.pricing={'round_total':True};second.save()
         with pytest.raises(ValueError,match='does not match'):issue_bill(second,allow_unpaid=True)
 
 

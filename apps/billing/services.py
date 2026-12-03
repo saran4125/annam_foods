@@ -249,6 +249,8 @@ def issue_bill(order, *, gst_details=None, force=False, allow_unpaid=False):
             raise ValueError("Bill total does not match the saved order. Check tax, rounding and order totals before issuing.")
         round_off = (payable - raw_total).quantize(CENT)
         fy, seq, number = allocate_number(order.tenant, day=timezone.localdate())
+        from apps.orders.references import assign_invoice_reference
+        buyer_data['order_no'] = assign_invoice_reference(order, fy, seq)
         buyer_data['payment_status_at_issue'] = 'unpaid' if unpaid else 'paid'
         return Invoice.objects.create(
             kind=kind, series=InvoiceSeries.BILL, number=number, financial_year=fy, sequence_no=seq,

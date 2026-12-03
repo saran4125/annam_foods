@@ -28,9 +28,9 @@ class AddressAdmin(UnscopedAdmin):
 
 @admin.register(Order)
 class OrderAdmin(UnscopedAdmin):
-    list_display = ("order_no", "tenant", "channel", "status", "payment_status",
+    list_display = ("display_order_no", "tenant", "channel", "status", "payment_status",
                     "delivery_date", "slot", "total", "placed_at")
     list_filter = ("tenant", "channel", "status", "payment_status", "delivery_date")
-    search_fields = ("order_no", "customer__phone")
+    search_fields = ("order_no", "invoice_order_no", "customer__phone")
     readonly_fields = ("items", "address", "subtotal", "delivery_fee", "total", "placed_at")
     inlines = [OrderEventInline]

@@ -1,24 +1,30 @@
-# Continuous order numbers
+# Order numbers linked to invoices
 
-New orders use one store-wide sequence such as `ANNAM-00051`, `ANNAM-00052`,
-`ANNAM-00053`. Website, manual and WhatsApp orders share it. It continues across
-meal slots, delivery dates, calendar days and financial years.
+Billed orders display a public reference matching their primary invoice sequence:
+`AF/26-27/00053` → `ANNAM-00053`. This applies to existing billed orders through
+an additive migration and to new website, manual and WhatsApp invoices as they
+are issued. Order lists, order details, customer receipts, browser printing and
+PDF downloads use the linked reference.
 
-On the first new order after upgrading, the counter starts after the number of
-existing orders. If imported sequential references already exist, it starts above
-the highest matching reference instead. Existing random/date references are kept
-so customer messages, receipts and invoice snapshots retain their original order
-reference. Old rows will continue showing their original number.
+Orders without an invoice show a pending reference, such as `ANNAM-P00057`, until
+the invoice is issued. The original booking reference remains stored unchanged
+and searchable, alongside the linked invoice reference and pending reference.
+Existing customer links, payment IDs and order IDs remain valid.
 
-Order allocation and saving share a transaction and store lock. A failed booking
-rolls its number back. Retrying the same booking returns its existing order.
-Concurrent bookings receive separate consecutive numbers. Cancelling or deleting
-an order does not rewind the saved counter. Invoice numbers and their configured
-starting number remain a separate series, assigned when the invoice is issued.
+The linked reference is stored in `Order.invoice_order_no`. The original
+`Order.order_no` retains the continuous booking counter introduced earlier.
+Issued invoice JSON, financial amounts and payment histories are not rewritten
+when existing order references are linked. A credit note retains its order's
+primary-invoice reference rather than using the credit-note sequence.
 
-Python applies `orders.0009_continuous_order_sequence` during deployment. Native
-PHP adds `orders_ordersequence` through its additive schema upgrade; Render runs
-this automatically. Manual PHP installations should run
-`php bin/prepare-copy.php --confirm-test-copy` before serving updated files. Keep
-the existing database. PostgreSQL-to-SQLite copies retain this counter, while
-copies from an older schema initialize it from existing orders when needed.
+If the same invoice sequence occurs again in another financial year, the later
+reference includes its year, for example `ANNAM-27-28-00053`, to keep references
+unique. Invoice numbers and the starting-number setting retain their normal
+financial-year rules.
+
+Python applies `orders.0010_invoice_linked_order_reference`, including the
+existing-order update. PHP adds the field and unique index and fills existing
+billed references through its normal additive schema preparation. Render runs
+these upgrades automatically. Manual PHP installations should run
+`php bin/prepare-copy.php --confirm-test-copy` before serving updated files.
+Keep the existing database; do not replace it.
