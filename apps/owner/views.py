@@ -544,7 +544,7 @@ def orders(request):
         qs = qs.filter(reference_query(query) | Q(staff_invoice_number__icontains=query) | Q(customer__phone__icontains=query)
                        | Q(customer__name__icontains=query) | Q(address__recipient_name__icontains=query))
     from .order_groups import grouped_orders, label_orders
-    qs, groups = grouped_orders(qs, selected=request.GET.get("meal_group", "all"), query=query, status=status, sort=sort)
+    qs, groups = grouped_orders(qs, selected=request.GET.get("meal_group", "all"), query=query, status=status, sort=sort, delivery_day=request.GET.get("delivery_day", "all"))
     page = Paginator(qs, 30).get_page(request.GET.get("page"))
     label_orders(page.object_list)
     return render(request, "owner/orders.html", {

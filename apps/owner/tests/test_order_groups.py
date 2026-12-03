@@ -80,3 +80,58 @@ def test_unknown_or_invalid_legacy_combinations_stay_visible_for_review():
     assert meal_group([{'meal_key':'unclassified'}],None,'scheduled')=='other'
     assert meal_group([{'meal_key':'dinner'},{'meal_key':'lunch'}],None,'scheduled')=='other'
     assert meal_group([],None,'scheduled')=='other'
+
+
+def test_tomorrow_tab_uses_delivery_date_in_india_not_order_or_invoice_date(signed_in,kitchens,grouped):
+    from datetime import date, datetime, timezone as dt_timezone
+    from unittest.mock import patch
+    # It is already 4 December in India, although UTC still says 3 December.
+    now=datetime(2026,12,3,19,0,tzinfo=dt_timezone.utc)
+    tomorrow=date(2026,12,5)
+    with tenant_context(kitchens[0]):
+        Order.objects.filter(pk=grouped['single-dinner'].pk).update(delivery_date=tomorrow,placed_at=datetime(2026,11,20,tzinfo=dt_timezone.utc))
+        Order.objects.filter(pk=grouped['single-lunch'].pk).update(delivery_date=date(2026,12,4),placed_at=now)
+        Order.objects.filter(pk=grouped['combined'].pk).update(delivery_date=tomorrow)
+    with tenant_context(kitchens[1]):
+        Order.objects.update(delivery_date=tomorrow)
+    with patch('apps.owner.order_groups.timezone.now',return_value=now):
+        response=signed_in.get('/manage/orders/',{'delivery_day':'tomorrow'},HTTP_HOST=HOST)
+    assert response.status_code==200
+    assert {o.pk for o in response.context['page']}=={grouped['single-dinner'].pk,grouped['combined'].pk}
+    assert response.context['delivery_tomorrow']==tomorrow
+    tabs={tab['key']:tab for tab in response.context['delivery_tabs']}
+    assert tabs['tomorrow']['active'] and tabs['tomorrow']['count']==2 and tabs['all']['count']==8
+    assert 'delivery_day=tomorrow' in next(t['url'] for t in response.context['meal_tabs'] if t['key']=='dinner')
+    assert b'PRIVATE-RIVAL-COMBO' not in response.content
+
+
+def test_tomorrow_filter_combines_search_status_meal_and_pagination(signed_in,kitchens,grouped):
+    from datetime import timedelta
+    from django.utils import timezone
+    from zoneinfo import ZoneInfo
+    tomorrow=timezone.localdate(timezone=ZoneInfo('Asia/Kolkata'))+timedelta(days=1)
+    with tenant_context(kitchens[0]):
+        buyer=grouped['combined'].customer
+        for i in range(31):
+            Order.objects.create(order_no=f'tomorrow-page-{i}',customer=buyer,channel='manual',status='confirmed',
+                delivery_date=tomorrow,subtotal=100,total=100,items=[{'meal_key':'breakfast'},{'meal_key':'lunch'}])
+        Order.objects.create(order_no='tomorrow-page-other-date',customer=buyer,status='confirmed',
+            delivery_date=tomorrow-timedelta(days=1),subtotal=100,total=100,items=[{'meal_key':'breakfast'},{'meal_key':'lunch'}])
+    params={'delivery_day':'tomorrow','meal_group':'breakfast+lunch','status':'confirmed','q':'tomorrow-page','sort':'invoice'}
+    response=signed_in.get('/manage/orders/',params,HTTP_HOST=HOST)
+    assert response.context['page'].paginator.count==31
+    tabs={tab['key']:tab for tab in response.context['delivery_tabs']}
+    assert tabs['tomorrow']['count']==31 and tabs['all']['count']==32
+    assert 'delivery_day=tomorrow' in response.context['pagination_query']
+    assert 'sort=invoice' in response.context['pagination_query']
+    assert b'name="delivery_day" value="tomorrow"' in response.content
+    response=signed_in.get('/manage/orders/',{**params,'page':2},HTTP_HOST=HOST)
+    assert len(response.context['page'])==1
+    response=signed_in.get('/manage/orders/',{**params,'delivery_day':'all'},HTTP_HOST=HOST)
+    assert response.context['page'].paginator.count==32
+
+
+def test_invalid_delivery_day_falls_back_to_all_dates(signed_in,grouped):
+    response=signed_in.get('/manage/orders/',{'delivery_day':'bad-date'},HTTP_HOST=HOST)
+    assert response.status_code==200 and response.context['delivery_day']=='all'
+    assert response.context['page'].paginator.count==8

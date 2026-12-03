@@ -4,12 +4,14 @@
 {% block heading %}<h1>Orders</h1><p>{{ page.paginator.count }} order{{ page.paginator.count|pluralize }}</p>{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static_v 'css/order-groups.css' %}">{% endblock %}
 {% block content %}
+<nav class="order-group-row" aria-label="Order delivery date"><span class="order-group-caption">Delivery date</span>{% for tab in delivery_tabs %}<a class="o-btn{% if tab.active %} o-btn-primary{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }} <span class="order-group-count">{{ tab.count }}</span></a>{% endfor %}</nav>
 <nav class="order-groups" aria-label="Order food categories">
   <div class="order-group-row">{% for tab in meal_tabs %}<a class="o-btn{% if tab.active %} o-btn-primary{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }} <span class="order-group-count">{{ tab.count }}</span></a>{% endfor %}</div>
   {% if combined_tabs %}<div class="order-group-row"><span class="order-group-caption">Combined orders</span>{% for tab in combined_tabs %}<a class="o-btn{% if tab.active %} o-btn-primary{% endif %}" href="{{ tab.url }}"{% if tab.active %} aria-current="page"{% endif %}>{{ tab.label }} <span class="order-group-count">{{ tab.count }}</span></a>{% endfor %}</div>{% endif %}
 </nav>
-<p class="order-group-help">{{ meal_group_label }} · Each row is one order. Combined orders keep one order number and one total.</p>
+<p class="order-group-help">{% if delivery_day == "tomorrow" %}Delivery tomorrow, {{ delivery_tomorrow|date:"D, j M" }} · {% endif %}{{ meal_group_label }} · Each row is one order. Combined orders keep one order number and one total.</p>
 <form class="o-tools" method="get">
+  <input type="hidden" name="delivery_day" value="{{ delivery_day }}">
   <input type="hidden" name="meal_group" value="{{ meal_group }}">
   <label class="o-search"><svg class="o-ic" aria-hidden="true"><use href="#o-search"/></svg>
     <input type="search" name="q" value="{{ query }}" placeholder="Order / invoice number, phone or name…" aria-label="Search orders"></label>
@@ -48,6 +50,6 @@
 {% endif %}
 {% else %}
 <div class="o-empty" data-reveal><svg class="o-ic"><use href="#o-bag"/></svg>
-  <p>{% if query or status or meal_group != "all" %}No orders match this food category and these filters.{% else %}No orders yet. Website and WhatsApp orders will all appear here.{% endif %}</p></div>
+  <p>{% if query or status or meal_group != "all" or delivery_day != "all" %}No orders match this food category and these filters.{% else %}No orders yet. Website and WhatsApp orders will all appear here.{% endif %}</p></div>
 {% endif %}
 {% endblock %}
