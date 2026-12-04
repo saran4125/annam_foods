@@ -156,6 +156,7 @@ final class Resources {
             $this->store->lock();$this->get('categories',$id);
             $this->store->db->rows('UPDATE catalog_menuitem SET category_id=NULL WHERE tenant_id=? AND category_id=?',[$this->store->id(),$id]);
             $this->store->db->rows('UPDATE catalog_menucategory SET parent_id=NULL WHERE tenant_id=? AND parent_id=?',[$this->store->id(),$id]);
+            foreach($this->store->db->rows('SELECT id,tags FROM catalog_menuitem WHERE tenant_id=?',[$this->store->id()]) as $item){$tags=json_decode($item['tags'],true)?:[];$kept=array_values(array_filter($tags,fn($tag)=>$tag!=='category:'.$id));if($tags!==$kept)$this->store->db->rows('UPDATE catalog_menuitem SET tags=? WHERE tenant_id=? AND id=?',[json_encode($kept),$this->store->id(),$item['id']]);}
             $this->store->db->rows('DELETE FROM catalog_menucategory WHERE tenant_id=? AND id=?',[$this->store->id(),$id]);
         });
     }

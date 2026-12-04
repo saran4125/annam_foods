@@ -777,6 +777,27 @@ try {
         check($reports->orderGroups(['delivery_day'=>'tomorrow','channel'=>'manual','q'=>'Tomorrow list'])['total']===1,'Source filter lost');
         check($reports->orderGroups(['delivery_day'=>'bad','q'=>'Tomorrow list'])['total']===4,'Invalid day did not fall back to all dates');
     });
+    test('category picker adds existing items without moving them and validates exclusive rules',function()use($store,$resources,$other){
+        $catalog=new Annam\Catalog($store);$catalog->defaults();
+        $source=$resources->save('categories',null,['name'=>'Picker source','slug'=>'picker-source','active'=>'1']);
+        $target=$resources->save('categories',null,['name'=>'Picker special','slug'=>'picker-special','active'=>'1','order_separately'=>'1']);
+        $shop=$resources->save('dishes',null,['name'=>'Picker shop','category_id'=>$source,'fulfilment'=>'courier','price'=>'80','active'=>'1']);
+        $dish=$resources->save('dishes',null,['name'=>'Picker idly','category_id'=>$source,'fulfilment'=>'scheduled','price'=>'100','active'=>'1']);$catalog->assign($dish,['breakfast']);
+        $outside=$resources->save('dishes',null,['name'=>'Picker outside','fulfilment'=>'courier','price'=>'10','active'=>'1']);
+        $before=count($store->items());check($catalog->addToCategory($target,[$shop,$dish,$shop])===2,'Selection not unique');$catalog->addToCategory($target,[$shop]);
+        $saved=$store->item($shop);check((int)$saved['category_id']===$source,'Primary category moved');check(count(array_filter(json_decode($saved['tags'],true),fn($tag)=>$tag==='category:'.$target))===1,'Duplicate membership');check(count($store->items())===$before,'Products duplicated');
+        check($catalog->meals($store->item($dish))===['breakfast'],'Original meal lost');
+        check(count($store->items('','',$target))===2,'Category items missing');check($store->pageItems('courier','',$target,1)['total']===1,'Shop filter missing selection');
+        $shelves=(new Annam\PublicCatalog($store))->shelves();check(in_array($target,array_map('intval',array_column($shelves,'id')),true),'Selected shelf absent from shop');
+        $categories=(new Annam\ParityRoutes($store,[],fn()=>null))->categories();$row=array_values(array_filter($categories,fn($c)=>(int)$c['id']===$target))[0];check($row['total']===2,'Category count mismatch');
+        Annam\CategoryOrders::validate($store,[$shop,$dish]);expectError(fn()=>Annam\CategoryOrders::validate($store,[$shop,$outside]),422);
+        expectError(fn()=>$catalog->addToCategory($target,[]),422);expectError(fn()=>$catalog->addToCategory($target,['bad']),422);
+        $foreign=(int)$store->db->one('SELECT id FROM catalog_menuitem WHERE tenant_id=? LIMIT 1',[$other])['id'];expectError(fn()=>$catalog->addToCategory($target,[$outside,$foreign]),404);check(!$catalog->contains((new Resources($store))->get('categories',$target),$store->item($outside)),'Invalid selection partially saved');
+        $dinner=(int)$store->db->one("SELECT id FROM catalog_menucategory WHERE tenant_id=? AND slug='dinner'",[$store->id()])['id'];$catalog->addToCategory($dinner,[$dish]);check($catalog->meals($store->item($dish))===['breakfast','dinner'],'Meal assignment replaced');expectError(fn()=>$catalog->addToCategory($dinner,[$shop]),422);
+        $savedGet=$_GET;$savedPost=$_POST;$_GET=[];$_POST=[];$viewData=[];
+        $routes=new Annam\ParityRoutes($store,[],function($view,$data)use(&$viewData){$viewData=[$view,$data];});check($routes->admin('/manage/categories/'.$target.'/items/new/','GET'),'Picker route absent');check($viewData[0]==='category-picker'&&array_keys($viewData[1]['tabs'])===array_keys(Annam\Catalog::DEFAULTS),'Picker did not replace creation');$_GET=$savedGet;$_POST=$savedPost;
+        $resources->deleteCategory($target);check((int)$store->item($shop)['category_id']===$source,'Deleting additional shelf moved product');check(!in_array('category:'.$target,json_decode($store->item($shop)['tags'],true),true),'Deleted shelf marker remained');
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

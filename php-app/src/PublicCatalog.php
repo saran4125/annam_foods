@@ -24,7 +24,7 @@ final class PublicCatalog {
     private function count(array $category):int {
         if($category['slug']==='shop')return count($this->products);
         $family=$this->family((int)$category['id']);
-        return count(array_filter($this->products,fn($item)=>isset($family[(int)$item['category_id']])));
+        return count(array_filter($this->products,fn($item)=>Catalog::inFamily($item,array_keys($family))));
     }
 
     public function shelves():array {

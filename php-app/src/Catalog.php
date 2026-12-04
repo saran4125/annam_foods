@@ -6,6 +6,7 @@ namespace Annam;
 final class Catalog {
     public const MEALS=['breakfast'=>'Breakfast','lunch'=>'Lunch','dinner'=>'Dinner'];
     public const DEFAULTS=self::MEALS+['shop'=>'Shop'];
+    private array $families=[];
     public function __construct(private Store $store){}
     public function defaults():void {
         $this->store->db->transaction(function(){
@@ -39,7 +40,37 @@ final class Catalog {
     public function contains(array $category,array $item):bool {
         if($category['slug']==='shop')return $item['fulfilment']==='courier';
         if(isset(self::MEALS[$category['slug']]))return in_array($category['slug'],$this->meals($item),true);
-        return in_array((int)$item['category_id'],$this->store->family((int)$category['id']),true);
+        return self::inFamily($item,$this->families[(int)$category['id']]??= $this->store->family((int)$category['id']));
+    }
+    public static function inFamily(array $item,array $ids):bool {
+        if(in_array((int)$item['category_id'],$ids,true))return true;
+        $tags=is_array($item['tags'])?$item['tags']:(json_decode($item['tags']??'[]',true)?:[]);
+        foreach($ids as $id)if(in_array('category:'.$id,$tags,true))return true;
+        return false;
+    }
+    public static function familyCondition(array $ids):string {
+        $parts=[];foreach($ids as $id){$id=(int)$id;$parts[]="i.category_id=$id";$parts[]="CAST(i.tags AS TEXT) LIKE '%\"category:$id\"%'";}
+        return '('.implode(' OR ',$parts).')';
+    }
+    public function addToCategory(int $categoryId,mixed $ids):int {
+        if(!is_array($ids)||!$ids||count($ids)>5000)throw new HttpError(422,'Select at least one item.');
+        foreach($ids as $id)if(!is_scalar($id)||!ctype_digit((string)$id)||(int)$id<1)throw new HttpError(422,'Choose valid items from this store.');
+        $ids=array_values(array_unique(array_map('intval',$ids)));
+        return $this->store->db->transaction(function()use($categoryId,$ids){
+            $this->store->lock();$category=(new Resources($this->store))->get('categories',$categoryId);$items=[];
+            foreach($ids as $id)$items[]=$this->store->item($id);
+            foreach($items as $item){
+                if($category['slug']==='shop'&&$item['fulfilment']!=='courier')throw new HttpError(422,'Only shop products can be added to Shop.');
+                if(isset(self::MEALS[$category['slug']])&&$item['fulfilment']!=='scheduled')throw new HttpError(422,'Choose meal dishes for this meal category.');
+            }
+            foreach($items as $item){
+                if(isset(self::MEALS[$category['slug']])){$this->assign((int)$item['id'],array_values(array_unique([...$this->meals($item),$category['slug']])));continue;}
+                if($category['slug']==='shop')continue;
+                $tags=json_decode($item['tags']??'[]',true)?:[];$tag='category:'.$categoryId;
+                if(!in_array($tag,$tags,true)){$tags[]=$tag;$this->store->db->rows('UPDATE catalog_menuitem SET tags=? WHERE tenant_id=? AND id=?',[json_encode($tags),$this->store->id(),$item['id']]);}
+            }
+            return count($ids);
+        });
     }
     /** Validated static keys only; values never come from untrusted SQL text. */
     public static function condition(string $meal):string {

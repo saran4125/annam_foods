@@ -60,13 +60,13 @@ final class Store {
         $params = [$this->id()];
         if ($kind) { $sql .= ' AND i.fulfilment=?'; $params[] = $kind; }
         if ($query) { $sql .= ' AND i.name ILIKE ?'; $params[] = '%' . $query . '%'; }
-        if ($category) { $ids=$this->family($category);$sql.=' AND i.category_id IN ('.implode(',',array_fill(0,count($ids),'?')).')';array_push($params,...$ids); }
+        if ($category) { $ids=$this->family($category);$sql.=' AND '.Catalog::familyCondition($ids); }
         return (new Inventory($this))->decorate($this->db->rows($sql . ' ORDER BY i.sort,i.sort_priority DESC,i.name,i.id', $params));
     }
     public function pageItems(string $kind,string $query,?int $category,int $page,int $size=30,array $filters=[],string $meal='',string $sort='featured'):array {
         $inventory=new Inventory($this);
         $size=max(1,min($size,100));$params=[$this->id()];$where=' WHERE i.tenant_id=?';if($kind){$where.=' AND i.fulfilment=?';$params[]=$kind;}if($query){$where.=' AND i.name ILIKE ?';$params[]='%'.mb_substr($query,0,120).'%';}
-        if($category){$family=$this->family($category);$where.=' AND i.category_id IN ('.implode(',',array_fill(0,count($family),'?')).')';array_push($params,...$family);}
+        if($category){$family=$this->family($category);$where.=' AND '.Catalog::familyCondition($family);}
         foreach(['active','in_stock'] as $field)if(array_key_exists($field,$filters)){
             if($field==='in_stock'){$empty="EXISTS(SELECT 1 FROM catalog_inventorybucket v WHERE v.tenant_id=i.tenant_id AND v.item_id=i.id AND v.slot_id IS NULL AND v.tracked AND v.remaining=0 AND i.fulfilment='courier')";$where.=$filters[$field]?' AND i.in_stock AND NOT '.$empty:' AND (NOT i.in_stock OR '.$empty.')';}
             else{$where.=' AND i.'.$field.'=?';$params[]=(bool)$filters[$field];}
