@@ -32,20 +32,83 @@ def test_category_items_show_both_meals_and_shop_products_not_unrelated_items(si
     assert response.context['menu_ui']=={} and response.context['category']==catalog['cat']
     assert 'Category' not in response.context['headers']
     assert b'Unrelated sweet' not in response.content and b'Rival Roll' not in response.content
-    assert b'Edit category' in response.content and response.context['add_label']=='Add item'
+    assert b'Edit category' in response.content and response.context['add_label']=='Select existing items'
 
 
-def test_add_preselects_category_ignores_forged_assignment_and_returns_to_items(signed_in,kitchens,catalog):
+def test_category_add_opens_existing_library_and_does_not_create_products(signed_in,kitchens,catalog):
+    from apps.catalog.library import category_items
     category=catalog['cat'];url=items_url(category)+'new/'
+    with tenant_context(kitchens[0]):
+        shelf=MenuCategory.objects.create(name='Special',slug='special')
+        dish=MenuItem.objects.create(name='Breakfast idly',price=100,category=shelf,
+                                    tags=['meals:assigned','meal:breakfast'],fulfilment='scheduled')
+        count=MenuItem.objects.count()
     page=signed_in.get(url,HTTP_HOST=HOST)
-    assert page.context['form'].fields['category'].disabled
-    assert page.context['form'].initial['category']==category.pk
-    with tenant_context(kitchens[0]):other=MenuCategory.objects.create(name='Other',slug='other')
-    response=signed_in.post(url,product_data(category=str(other.pk)),HTTP_HOST=HOST)
+    assert page.status_code==200 and 'form' not in page.context
+    assert [tab['key'] for tab in page.context['tabs']]==['breakfast','lunch','dinner','shop']
+    assert b'Create new' not in page.content and b'Rival Roll' not in page.content
+    assert b'Already in this category' in page.content
+    response=signed_in.post(url,{'items':[dish.pk,dish.pk,catalog['dish'].pk]},HTTP_HOST=HOST)
     assert response.status_code==302 and response['Location']==items_url(category)
-    with tenant_context(kitchens[0]):assert MenuItem.objects.get(name='New Podi').category_id==category.pk
-    response=signed_in.post(url,product_data(name='Another Podi',save_add='1'),HTTP_HOST=HOST)
-    assert response.status_code==302 and response['Location'].startswith(url)
+    with tenant_context(kitchens[0]):
+        assert MenuItem.objects.count()==count
+        assert set(category_items(category).values_list('pk',flat=True))=={dish.pk,catalog['dish'].pk}
+    dish.refresh_from_db()
+    assert dish.category_id==shelf.pk and 'meal:breakfast' in dish.tags
+    assert dish.tags.count('category:'+str(category.pk))==1
+    response=signed_in.post(url,product_data(name='Must not create'),HTTP_HOST=HOST)
+    assert response.status_code==422
+    assert not MenuItem.all_tenants.filter(name='Must not create').exists()
+
+
+def test_selection_rejects_foreign_items_atomically_and_requires_owner(signed_in,kitchens,catalog,client):
+    with tenant_context(kitchens[0]):target=MenuCategory.objects.create(name='Exclusive',slug='exclusive')
+    url=items_url(target)+'new/'
+    from django.test import Client
+    assert Client().get(url,HTTP_HOST=HOST).status_code==302
+    assert signed_in.get(url,HTTP_HOST=OTHER).status_code==403
+    for ids in [[],['invalid'],[catalog['dish'].pk,catalog['theirs'].pk]]:
+        assert signed_in.post(url,{'items':ids},HTTP_HOST=HOST).status_code==422
+    catalog['dish'].refresh_from_db()
+    assert 'category:'+str(target.pk) not in catalog['dish'].tags
+
+
+def test_selected_items_obey_exclusive_ordering_and_appear_in_shop_and_category_counts(signed_in,kitchens,catalog):
+    from apps.catalog.ordering import validate_category_order
+    from apps.catalog.library import category_items, remove_category
+    from apps.catalog.services import search_shop, shop_categories
+    from apps.orders.services import OrderError
+    with tenant_context(kitchens[0]):
+        special=MenuCategory.objects.create(name='Special',slug='special',order_separately=True)
+        other=MenuItem.objects.create(name='Other product',price=90,fulfilment='courier')
+    assert signed_in.post(items_url(special)+'new/',{'items':[catalog['dish'].pk]},HTTP_HOST=HOST).status_code==302
+    listing=signed_in.get('/manage/categories/?category_view=custom',HTTP_HOST=HOST)
+    row=next(row['obj'] for row in listing.context['rows'] if row['obj'].pk==special.pk)
+    assert row.product_count==1
+    with tenant_context(kitchens[0]):
+        assert list(search_shop(category=special))==[catalog['dish']]
+        assert special.pk in {c.pk for c in shop_categories()}
+        with pytest.raises(OrderError,match='ordered separately'):
+            validate_category_order([catalog['dish'].pk,other.pk])
+        validate_category_order([catalog['dish'].pk])
+        remove_category(special)
+    catalog['dish'].refresh_from_db()
+    assert catalog['dish'].category_id==catalog['cat'].pk
+    assert not any(tag.startswith('category:') for tag in catalog['dish'].tags)
+
+
+def test_adding_a_dish_to_another_main_meal_preserves_original_meal_and_schedule(signed_in,kitchens,catalog):
+    from apps.catalog.library import meal_keys
+    with tenant_context(kitchens[0]):
+        breakfast=MenuCategory.objects.create(name='Breakfast',slug='breakfast')
+        dinner=MenuCategory.objects.create(name='Dinner',slug='dinner')
+        dish=MenuItem.objects.create(name='Idly',price=100,category=breakfast,fulfilment='scheduled')
+    assert signed_in.post(items_url(dinner)+'new/',{'items':[dish.pk]},HTTP_HOST=HOST).status_code==302
+    dish.refresh_from_db()
+    with tenant_context(kitchens[0]):assert meal_keys(dish)==['breakfast','dinner']
+    assert dish.category_id==breakfast.pk
+    with tenant_context(kitchens[0]):assert not dish.schedule.exists()
+    assert signed_in.post(items_url(dinner)+'new/',{'items':[catalog['dish'].pk]},HTTP_HOST=HOST).status_code==422
 
 
 def test_edit_toggle_and_delete_preserve_the_category_return_path(signed_in,kitchens,catalog):

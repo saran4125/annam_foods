@@ -36,7 +36,7 @@ def category_items(category):
     if category.slug == 'shop':
         return MenuItem.objects.filter(fulfilment='courier')
     from .services import category_family_ids
-    return MenuItem.objects.filter(category_id__in=category_family_ids(category))
+    return MenuItem.objects.filter(category_membership(category_family_ids(category)))
 
 
 @transaction.atomic
@@ -51,4 +51,58 @@ def remove_category(category):
         raise ValidationError('Default categories stay available. Use the visibility switch to hide one.')
     MenuItem.objects.filter(category=category).update(category=None)
     MenuCategory.objects.filter(parent=category).update(parent=None)
+    tag = 'category:' + str(category.pk)
+    for item in MenuItem.objects.filter(tags__contains=[tag]):
+        item.tags = [value for value in item.tags if value != tag]
+        item.save(update_fields=['tags'])
     category.delete()
+
+
+def category_membership(category_ids):
+    """Additional shelves share the existing catalog tags without moving a product."""
+    ids = set(category_ids)
+    condition = Q(category_id__in=ids)
+    for pk in ids:
+        condition |= Q(tags__contains=['category:' + str(pk)])
+    return condition
+
+
+def belongs_to_family(item, category_ids):
+    return item.category_id in category_ids or any(
+        'category:' + str(pk) in (item.tags or []) for pk in category_ids
+    )
+
+
+@transaction.atomic
+def add_category_items(category, item_ids):
+    from django.core.exceptions import ValidationError
+    if category.tenant_id != get_current_tenant().pk:
+        raise ValidationError('Choose a category from this store.')
+    try:
+        ids = {int(value) for value in item_ids}
+    except (ValueError, TypeError):
+        raise ValidationError('Choose valid items from this store.')
+    if not ids:
+        raise ValidationError('Select at least one item.')
+    Tenant.objects.select_for_update().get(pk=category.tenant_id)
+    items = list(MenuItem.objects.select_for_update(of=('self',)).filter(pk__in=ids).select_related('category').prefetch_related('schedule__slot'))
+    if len(items) != len(ids):
+        raise ValidationError('Choose valid items from this store.')
+    if category.slug == 'shop' and any(item.fulfilment != 'courier' for item in items):
+        raise ValidationError('Only shop products can be added to Shop.')
+    if category.slug in MEALS and any(item.fulfilment != 'scheduled' for item in items):
+        raise ValidationError('Choose meal dishes for this meal category.')
+    for item in items:
+        tags = list(item.tags or [])
+        if category.slug in MEALS:
+            keys = set(meal_keys(item)) | {category.slug}
+            tags = [tag for tag in tags if tag != 'meals:assigned' and not tag.startswith('meal:')]
+            tags += ['meals:assigned'] + ['meal:' + key for key in MEALS if key in keys]
+        elif category.slug != 'shop':
+            tag = 'category:' + str(category.pk)
+            if tag not in tags:
+                tags.append(tag)
+        if tags != item.tags:
+            item.tags = tags
+            item.save(update_fields=['tags'])
+    return len(items)

@@ -1,0 +1,20 @@
+{% extends "owner/base.html" %}{% load storefront_extras %}
+{% block title %}Select existing items · {{ category.name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static_v 'css/category-picker.css' %}">{% endblock %}
+{% block heading %}<a class="o-crumb" href="{{ return_url }}">← {{ category.name }}</a><h1>Select existing items</h1><p>Add dishes and products to {{ category.name }}</p>{% endblock %}
+{% block content %}
+<p class="o-catalog-hint">Choose items from your library. Selections stay selected when you switch tabs or search. Items keep their current category and meal assignments.</p>
+{% if error %}<p class="o-flash o-flash-error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" data-category-picker>{% csrf_token %}
+<nav class="o-meal-groups cp-tabs" aria-label="Item groups" hidden data-picker-tabs>{% for tab in tabs %}<button type="button" class="o-btn" data-picker-tab="{{ tab.key }}" aria-pressed="false">{{ tab.label }} <span>{{ tab.count }}</span></button>{% endfor %}</nav>
+<label class="o-search cp-search" hidden data-picker-search-wrap><svg class="o-ic" aria-hidden="true"><use href="#o-search"/></svg><input type="search" data-picker-search placeholder="Search existing items…" aria-label="Search existing items"></label>
+<div class="cp-list">{% for row in rows %}<label class="cp-item" data-picker-row data-groups="{{ row.groups }}" data-name="{{ row.item.name }}">
+<input type="checkbox" name="items" value="{{ row.item.pk }}"{% if row.existing %} disabled checked{% elif row.selected %} checked{% endif %}>
+<span class="o-thumb">{% if row.item.image %}<img src="{{ row.item.image.url }}" alt="" loading="lazy">{% else %}<svg class="o-ic" aria-hidden="true"><use href="#o-image"/></svg>{% endif %}</span>
+<span class="cp-name"><strong>{{ row.item.name }}</strong><small>{% if row.existing %}Already in this category{% else %}{{ row.item.category.name|default:"No primary category" }}{% endif %}{% if not row.item.active %} · Hidden{% endif %}</small></span><strong class="cp-price">₹{{ row.item.price|money }}</strong>
+</label>{% endfor %}</div>
+<p class="o-muted" data-picker-empty hidden>No items match this tab and search.</p>
+<div class="cp-footer"><span aria-live="polite" data-picker-count>Choose items to add</span><a class="o-btn" href="{{ return_url }}">Cancel</a><button class="o-btn o-btn-primary" type="submit">Add selected items</button></div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{% static_v 'js/category-picker.js' %}" defer></script>{% endblock %}

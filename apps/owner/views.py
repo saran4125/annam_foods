@@ -230,14 +230,14 @@ def resource_list(request, key, *, category=None):
         qs = qs.exclude(key__in=['snack','snacks'])
     category_tabs = []
     if key == 'categories':
-        from apps.catalog.library import MEALS, meal_keys
+        from apps.catalog.library import MEALS, meal_keys, belongs_to_family
         shelves=list(qs)
         families=category_families(shelves)
         library=list(MenuItem.objects.select_related('category').prefetch_related('schedule__slot'))
         memberships={item.pk:set(meal_keys(item)) for item in library}
         category_totals={};website_totals={};category_images={}
         for shelf in shelves:
-            members=[item for item in library if (shelf.slug in MEALS and shelf.slug in memberships[item.pk]) or (shelf.slug=='shop' and item.fulfilment=='courier') or (shelf.slug not in DEFAULTS and item.category_id in families[shelf.pk])]
+            members=[item for item in library if (shelf.slug in MEALS and shelf.slug in memberships[item.pk]) or (shelf.slug=='shop' and item.fulfilment=='courier') or (shelf.slug not in DEFAULTS and belongs_to_family(item, families[shelf.pk]))]
             category_totals[shelf.pk]=len(members)
             website_totals[shelf.pk]=sum(item.active and item.in_stock for item in members)
             category_images[shelf.pk]=next((item.image for item in members if item.image),None)
@@ -380,7 +380,7 @@ def resource_list(request, key, *, category=None):
         "res": res, "rows": rows, "page": page, "query": query, "filters": filter_ui, "category": category, "category_tabs": category_tabs, "category_view": selected_view if key=='categories' else '',
         "category_edit_url": reverse("owner:edit",args=["categories",category.pk])+"?"+urlencode({"next":return_url}) if category else "",
         "menu_ui": menu_ui, "new_url": action_url("owner:new"),
-        "add_label": "Add item" if category else (("Add item" if menu["kind"] == "courier" else "Add meal" if menu["meal"] == "unassigned" else "Add " + menu["label"].lower() + " dish") if menu else "Add " + res.singular),
+        "add_label": "Select existing items" if category else (("Add item" if menu["kind"] == "courier" else "Add meal" if menu["meal"] == "unassigned" else "Add " + menu["label"].lower() + " dish") if menu else "Add " + res.singular),
         "headers": [('Available this day' if label == 'On sale' and menu_ui.get('choose_url') else label) for label, _, _ in columns], "querystring": params.urlencode(),
         "page_numbers": sorted({1,page.number,*([page.number-1] if page.has_previous() else []),*([page.number+1] if page.has_next() else []),page.paginator.num_pages}),
         "toggle_field": TOGGLE_FIELDS.get(key), "total": qs.count(),
@@ -754,7 +754,7 @@ def quantity(request, pk):
     """Set optional remaining stock without replacing a daily menu."""
     from datetime import date
     from apps.catalog.inventory import state, configure
-    from apps.catalog.library import MEALS, meal_keys
+    from apps.catalog.library import MEALS, meal_keys, belongs_to_family
     from django import forms as django_forms
     from django.utils import timezone
     item=get_object_or_404(MenuItem,pk=pk)

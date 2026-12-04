@@ -6,7 +6,7 @@
 {% block actions %}{% if category %}<a class="o-btn" href="{{ category_edit_url }}">Edit category</a>{% endif %}{% if menu_ui.choose_url %}<a class="o-btn" href="{{ menu_ui.choose_url }}">Choose dishes</a>{% endif %}<a class="o-btn o-btn-primary" href="{{ new_url }}"><svg class="o-ic"><use href="#o-plus"/></svg>{{ add_label }}</a>{% endblock %}
 {% block content %}
 {% if category_tabs %}<nav class="o-meal-groups" aria-label="Category contents">{% for tab in category_tabs %}<a href="{{ tab.url }}"{% if tab.selected %} class="is-selected" aria-current="page"{% endif %}>{{ tab.label }} <span>{{ tab.count }}</span></a>{% endfor %}</nav>{% endif %}
-{% if category %}<p class="o-catalog-hint">Manage items in {{ category.name }} and its subcategories. Add an item, edit its price or photo, switch it on or off, or delete it.</p>{% elif res.key == "categories" %}<p class="o-catalog-hint">Choose a category to manage its items. Empty categories are kept under Empty categories. Use the pencil button to edit category details.</p>{% endif %}
+{% if category %}<p class="o-catalog-hint">Manage items in {{ category.name }} and its subcategories. Select existing items, edit their price or photo, switch it on or off, or delete it.</p>{% elif res.key == "categories" %}<p class="o-catalog-hint">Choose a category to manage its items. Empty categories are kept under Empty categories. Use the pencil button to edit category details.</p>{% endif %}
 
 {% if menu_ui %}
 <nav class="o-catalog-groups" aria-label="Product groups">

@@ -176,20 +176,13 @@ def shop_categories():
     categories = list(
         MenuCategory.objects.filter(active=True).exclude(slug="").select_related("parent").order_by("sort","name","pk")
     )
-    counts = {}
-    for category_id in shop_items().values_list("category_id", flat=True):
-        counts[category_id] = counts.get(category_id, 0) + 1
-    by_id = {c.id: c for c in categories}
-    totals = {}
-    for c in categories:
-        top, depth = c, 0
-        while top.parent_id and top.parent_id in by_id and depth < 6:  # a bad edit can loop
-            top, depth = by_id[top.parent_id], depth + 1
-        totals[top.id] = totals.get(top.id, 0) + counts.get(c.id, 0)
+    from .library import belongs_to_family
+    products = list(shop_items().only('pk', 'category_id', 'tags'))
+    families = category_families(categories)
     shelves = []
     for c in categories:
-        count=sum(counts.values()) if c.slug=='shop' else totals.get(c.id,0)
-        if (c.parent_id is None or c.slug=='shop') and count:
+        count = len(products) if c.slug == 'shop' else sum(belongs_to_family(item, families[c.pk]) for item in products)
+        if (c.parent_id is None or c.slug == 'shop') and count:
             c.item_count = count
             shelves.append(c)
     return shelves
@@ -216,18 +209,20 @@ def category_family_ids(category):
 
 def shop_subcategories(category):
     """Two queries regardless of how many child categories are displayed."""
-    from django.db.models import Count
-    categories=list(MenuCategory.objects.all());families=category_families(categories)
-    counts=dict(shop_items().order_by().values('category_id').annotate(n=Count('pk')).values_list('category_id','n'))
-    return [child for child in categories if child.active and child.slug and child.parent_id==category.pk
-            and any(counts.get(pk,0) for pk in families[child.pk])]
+    from .library import belongs_to_family
+    categories = list(MenuCategory.objects.all()); families = category_families(categories)
+    products = list(shop_items().only('pk', 'category_id', 'tags'))
+    return [child for child in categories if child.active and child.slug and child.parent_id == category.pk
+            and any(belongs_to_family(item, families[child.pk]) for item in products)]
+
 
 
 def search_shop(*, category=None, query="", sort="featured"):
     """Shop listing: optional shelf, free-text search, a known sort order."""
     items = shop_items()
     if category is not None and category.slug != 'shop':
-        items = items.filter(category_id__in=category_family_ids(category))
+        from .library import category_membership
+        items = items.filter(category_membership(category_family_ids(category)))
     query = (query or "").strip()[:80]
     if query:
         from django.db.models import Q
