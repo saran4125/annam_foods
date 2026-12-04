@@ -798,6 +798,24 @@ try {
         $routes=new Annam\ParityRoutes($store,[],function($view,$data)use(&$viewData){$viewData=[$view,$data];});check($routes->admin('/manage/categories/'.$target.'/items/new/','GET'),'Picker route absent');check($viewData[0]==='category-picker'&&array_keys($viewData[1]['tabs'])===array_keys(Annam\Catalog::DEFAULTS),'Picker did not replace creation');$_GET=$savedGet;$_POST=$savedPost;
         $resources->deleteCategory($target);check((int)$store->item($shop)['category_id']===$source,'Deleting additional shelf moved product');check(!in_array('category:'.$target,json_decode($store->item($shop)['tags'],true),true),'Deleted shelf marker remained');
     });
+    test('clean meal URLs round trip date meal and filters without changing action endpoints',function(){
+        $today=Annam\CleanUrls::date('today');$tomorrow=Annam\CleanUrls::date('tomorrow');
+        check(Annam\CleanUrls::url('/menu/',['slot'=>'breakfast','date'=>$today])==='/menu/today/breakfast/','Today breakfast not readable');
+        check(Annam\CleanUrls::url('/menu/',['slot'=>'dinner','date'=>$tomorrow])==='/menu/tomorrow/dinner/','Tomorrow dinner not readable');
+        [$path,$params]=Annam\CleanUrls::decode('/menu/tomorrow/dinner/');check($path==='/menu/'&&$params===['date'=>$tomorrow,'slot'=>'dinner'],'Public path decoded incorrectly');
+        check(Annam\CleanUrls::url('/manage/dishes/',['type'=>'scheduled','meal'=>'lunch','date'=>$today,'q'=>'Idly & podi','stock'=>'0','page'=>2])==='/manage/dishes/today/lunch/?q=Idly+%26+podi&stock=0&page=2','Admin filters lost');
+        check(Annam\CleanUrls::link('?kind=scheduled&meal=dinner&date='.$tomorrow,'/manage/dishes/shop/')==='/manage/dishes/tomorrow/dinner/','Shop-to-meal tab kept old selection');
+        check(Annam\CleanUrls::link('?kind=courier&meal=breakfast&date='.$today,'/manage/dishes/today/breakfast/')==='/manage/dishes/shop/','Shop contains stale meal/date');
+        check(Annam\CleanUrls::link('?date='.$tomorrow.'&slot=lunch','/menu/today/breakfast/')==='/menu/tomorrow/lunch/','Relative tab did not change meal and day');
+        check(Annam\CleanUrls::url('/manage/dishes/',['kind'=>'scheduled','meal'=>''])==='/manage/dishes/today/breakfast/','Meals group default meal missing');
+        check(Annam\CleanUrls::url('/manage/dishes/',['meal'=>'breakfast','date'=>'all'])==='/manage/dishes/all/breakfast/','All dishes lost');
+        check(Annam\CleanUrls::url('/menu/',['slot'=>'dinner','date'=>'2031-01-15'])==='/menu/2031-01-15/dinner/','Explicit date changed');
+        check(Annam\CleanUrls::decode('/manage/dishes/12/stock/')===['/manage/dishes/12/stock/',[]],'Stock endpoint rewritten');
+        check(Annam\CleanUrls::link('/manage/dishes/new/?kind=scheduled','/')==='/manage/dishes/new/?kind=scheduled','New item endpoint rewritten');
+        check(Annam\CleanUrls::link('https://example.com/menu/?date='.$today,'/')==='https://example.com/menu/?date='.$today,'External URL changed');
+        $html=Annam\CleanUrls::html('<a href="/menu/?date='.$today.'&amp;slot=breakfast">Breakfast</a><a href="/cart/">Cart</a>','/');check(str_contains($html,'href="/menu/today/breakfast/"')&&str_contains($html,'href="/cart/"'),'Rendered links remain query addresses');
+        expectError(fn()=>Annam\CleanUrls::url('/menu/',['slot'=>'bad']),404);
+    });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";
 } finally { $pdo->rollBack(); }

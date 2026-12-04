@@ -49,6 +49,12 @@ final class Application {
         $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
         if(str_starts_with($path,'/manage/')||str_starts_with($path,'/billing/'))header('Cache-Control: private, no-store');
         $method = $_SERVER['REQUEST_METHOD'];
+        [$routePath,$selection]=CleanUrls::decode($path);
+        if($method==='GET'&&in_array($routePath,['/menu/','/manage/dishes/'],true)){
+            $_GET=array_replace($selection,$_GET);$canonical=CleanUrls::url($routePath,$_GET);
+            if($canonical!==($_SERVER['REQUEST_URI']??''))redirect($canonical);
+            $path=$routePath;
+        }
         // Accept the management entry addresses customers type without a slash.
         if ($method === 'GET' && in_array($path, ['/manage', '/manage/login', '/billing', '/billing/login'], true)) {
             $query = parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY);
@@ -214,12 +220,13 @@ final class Application {
         throw new HttpError(404, 'This management page has not yet been migrated to the PHP preview.');
     }
     private function render(string $view, array $data = [], ?bool $admin = false): void {
-        $store = $this->store; $website=new Content($store); $user = $this->user; $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+        $store = $this->store; $website=new Content($store); $user = $this->user; $requestPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);[$path]=CleanUrls::decode($requestPath);
         $notice = $_SESSION['notice'] ?? ''; unset($_SESSION['notice']);
         if(!$admin&&$view!=='login'){$publicCatalog=new PublicCatalog($store);$shelves=$publicCatalog->shelves();}
         extract($data, EXTR_SKIP);
         ob_start(); require ANNAM_ROOT . '/views/' . $view . '.php'; $content = ob_get_clean();
         if ($view === 'login') { echo $content; return; }
-        require ANNAM_ROOT . '/views/' . ($admin ? 'admin-layout' : 'store-layout') . '.php';
+        ob_start();require ANNAM_ROOT . '/views/' . ($admin ? 'admin-layout' : 'store-layout') . '.php';
+        echo CleanUrls::html(ob_get_clean(),$requestPath);
     }
 }
