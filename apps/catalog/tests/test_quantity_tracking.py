@@ -47,7 +47,7 @@ def test_shop_stock_defaults_off_and_revision_restock_are_safe(kitchens,catalog)
         with pytest.raises(ValidationError):configure(item,tracked=True,quantity=5,revision=0)
         row=configure(item,tracked=True,quantity=2,operation='add',revision=row.revision)
         assert row.remaining==5
-        order=create_staff_order(kitchens[0],fulfilment_method='collection',name='Stock buyer',phone='919876543215',channel='manual',payment_mode='cod',requested=[(item.pk,5,'snacks')],token='shop-stock',actor='test')
+        order=create_staff_order(kitchens[0],fulfilment_method='collection',name='Stock buyer',phone='919876543215',channel='manual',payment_mode='cod',requested=[(item.pk,5,'snacks')],token='shop-stock',actor='test', delivery_date=timezone.localdate())
         assert state(item).remaining==0
         advance_status(order,'cancelled',actor='test');assert state(item).remaining==5
         current=state(item);configure(item,tracked=False,revision=current.revision)

@@ -1,3 +1,4 @@
+from django.utils import timezone
 """One stock flag gates storefront, cart pricing, daily meals and staff capture."""
 from datetime import date
 import pytest
@@ -27,7 +28,7 @@ def test_stock_switch_is_staff_only_scoped_and_separate_from_visibility(signed_i
         assert not OrderLineForm({'item':item.pk,'meal':'snacks','quantity':1}).is_valid()
         with pytest.raises(ValueError,match='unavailable'):
             create_staff_order(kitchens[0],fulfilment_method='collection',name='Buyer',phone='9999999999',channel='manual',payment_mode='manual',
-                requested=[(item.pk,1,'snacks')],token='stock-denied',actor='test')
+                requested=[(item.pk,1,'snacks')],token='stock-denied',actor='test', delivery_date=timezone.localdate())
     signed_in.post(url,HTTP_HOST=HOST)
     with tenant_context(kitchens[0]):assert search_shop().filter(pk=item.pk).exists()
 

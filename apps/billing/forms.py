@@ -22,7 +22,7 @@ class ManualOrderForm(forms.Form):
     name = forms.CharField(max_length=120, label="Customer name")
     phone = forms.CharField(max_length=20, label="Customer phone")
     address = forms.CharField(required=False, widget=forms.Textarea(attrs={"rows": 2}))
-    delivery_date = forms.DateField(required=False,label='Delivery date',widget=forms.DateInput(attrs={'type':'date','class':'o-input'}))
+    delivery_date = forms.DateField(required=True,label='Delivery date',widget=forms.DateInput(attrs={'type':'date','class':'o-input'}))
     fulfilment_method = forms.CharField(required=False,widget=forms.HiddenInput)
     city = forms.CharField(required=False,max_length=80)
     state = forms.CharField(required=False,max_length=100,initial='Tamil Nadu')

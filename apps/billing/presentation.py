@@ -1,4 +1,5 @@
 """Shared document layout values from issued invoices or frozen order summaries."""
+import re
 from datetime import date
 from decimal import Decimal
 from urllib.parse import urlsplit
@@ -61,14 +62,14 @@ def receipt_details(invoice):
         image = theme.get('billing_logo_url') or theme.get('logo_url', '')
     address = buyer.get('delivery_address') or {}
     address_lines = []
-    for key in ('line1', 'line2', 'address', 'street', 'area', 'landmark'):
-        value = str(address.get(key) or '').strip()
-        if value and value.casefold() not in {line.casefold() for line in address_lines}:
-            address_lines.append(value)
-    locality = ', '.join(str(address.get(key) or '').strip() for key in ('city', 'state', 'pincode', 'country')
-                         if str(address.get(key) or '').strip())
-    if locality:
-        address_lines.append(locality)
+    for key in ('line1', 'line2', 'address', 'street', 'landmark'):
+        for line in str(address.get(key) or '').splitlines():
+            value = line.strip()
+            if value and ' '.join(value.split()).casefold() not in {' '.join(old.split()).casefold() for old in address_lines}:
+                address_lines.append(value)
+    pincode = str(address.get('pincode') or '').strip()
+    if pincode and not re.search(r'(?<!\w)' + re.escape(pincode) + r'(?!\w)', ' '.join(address_lines), re.IGNORECASE):
+        address_lines.append(pincode)
     billing_address = str(buyer.get('billing_address') or '').strip()
     billing_address_lines = [line.strip() for line in billing_address.splitlines() if line.strip()] if billing_address else list(address_lines)
     lines = []

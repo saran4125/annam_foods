@@ -50,7 +50,7 @@ def test_receipt_formats_shipping_fields_without_internal_codes(billing_order):
         invoice = issue_bill(order)
         data = receipt_details(invoice)
         html = render_to_string('billing/_invoice_body.html', {'invoice': invoice})
-    assert data['address_lines'] == ['<script>bad()</script>', 'Triplicane', 'Chennai, Tamil Nadu, 600005']
+    assert data['address_lines'] == ['<script>bad()</script>', 'Triplicane', '600005']
     assert html.count('Actual Buyer') == 1
     assert html.count('919888888888') == 1
     assert 'private@example.test' not in html
@@ -157,3 +157,24 @@ def test_cod_collection_invoice_shows_saved_address_without_marking_paid(billing
         assert 'Total payable' in html
         order.refresh_from_db();invoice.refresh_from_db()
         assert order.payment_status==PaymentStatus.COD_PENDING and invoice.buyer==before
+
+
+@pytest.mark.django_db
+def test_missing_legacy_delivery_date_is_visible_and_address_metadata_is_not_repeated(billing_order):
+    from copy import deepcopy
+    tenant,order=billing_order
+    order.delivery_date=None
+    order.address={'recipient_name':'Example Buyer','line1':'12 Example Avenue - 600017',
+                   'area':'Automatic delivery zone','city':'Chennai','state':'Tamil Nadu',
+                   'country':'India','pincode':'600017'}
+    order.save()
+    with tenant_context(tenant):
+        invoice=issue_bill(order)
+        snapshot=deepcopy(invoice.buyer)
+        details=receipt_details(invoice)
+        html=render_to_string('billing/_invoice_body.html',{'invoice':invoice})
+    assert details['address_lines']==['12 Example Avenue - 600017']
+    assert details['delivery_date'] is None
+    assert 'Delivery date' in html and 'Not recorded' in html and 'af-delivery-date' in html
+    assert 'Automatic delivery zone' not in html
+    assert invoice.buyer==snapshot

@@ -1,3 +1,4 @@
+from django.utils import timezone
 """Category-only orders are enforced by cart, staff and final pricing."""
 from decimal import Decimal
 import pytest
@@ -64,9 +65,9 @@ def test_staff_mixed_category_cannot_save_and_same_category_meal_plus_shop_can(k
         before=(Order.objects.count(),Customer.objects.count())
         fields=dict(name='Booking test',phone='919123456789',channel='manual',payment_mode='cod',zone=None,fulfilment_method='collection',actor='test')
         with pytest.raises(ValueError,match='must be ordered separately'):
-            create_staff_order(kitchen,requested=[(a.pk,1,'snacks'),(outside.pk,1,'snacks')],token='blocked-category',**fields)
+            create_staff_order(kitchen,requested=[(a.pk,1,'snacks'),(outside.pk,1,'snacks')],token='blocked-category',**fields, delivery_date=timezone.localdate())
         assert (Order.objects.count(),Customer.objects.count())==before
-        saved=create_staff_order(kitchen,requested=[(menu['item'].pk,1,'lunch'),(a.pk,1,'snacks')],token='same-category',**fields)
+        saved=create_staff_order(kitchen,requested=[(menu['item'].pk,1,'lunch'),(a.pk,1,'snacks')],token='same-category',**fields, delivery_date=timezone.localdate())
         assert saved.subtotal==170 and len(saved.items)==2
         catalog={entry['id']:entry for entry in staff_catalog()}
         assert catalog[a.pk]['separate_order_groups']==[{'id':special.pk,'name':special.name}]

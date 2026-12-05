@@ -1,5 +1,6 @@
 """Billing portal workflows and tenant boundaries."""
 import pytest
+from django.utils import timezone
 from decimal import Decimal
 from django.core import signing
 from django.contrib.auth import get_user_model
@@ -21,7 +22,7 @@ def item(kitchens):
 
 def booking(tenant, item, channel="manual"):
     return {"token": signing.dumps({"tenant": tenant.pk, "key": "unique-test-booking"}, salt="staff-billing"),
-            "channel": channel, "name": "Buyer", "phone": "919999999999", "address": "", "zone": "collection",
+            "delivery_date": timezone.localdate().isoformat(), "channel": channel, "name": "Buyer", "phone": "919999999999", "address": "", "zone": "collection",
             "payment_mode": "manual", "lines-TOTAL_FORMS": "1", "lines-INITIAL_FORMS": "0",
             "lines-MIN_NUM_FORMS": "1", "lines-MAX_NUM_FORMS": "50",
             "lines-0-item": str(item.pk), "lines-0-meal": "lunch", "lines-0-quantity": "2", "unit_price": "0.01"}
@@ -298,7 +299,7 @@ def test_staff_must_explicitly_choose_delivery_or_collection(signed_in,kitchens,
     with tenant_context(kitchens[0]):
         assert not Order.objects.exists()
         with pytest.raises(ValueError,match='Select a delivery area'):
-            create_staff_order(kitchens[0],name='Buyer',phone='919999999999',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],token='no-selection',actor='test')
+            create_staff_order(kitchens[0],name='Buyer',phone='919999999999',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],token='no-selection',actor='test', delivery_date=timezone.localdate())
     data['zone']='collection'
     response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
     assert response.status_code==302
@@ -325,3 +326,21 @@ def test_staff_area_supplies_pincode_and_current_fee_and_enforces_its_meals(sign
     data['zone']=str(first.pk)
     response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
     assert response.status_code==200 and 'zone' in response.context['form'].errors
+
+
+def test_manual_booking_requires_explicit_delivery_date_in_form_and_service(signed_in,kitchens,item):
+    data=booking(kitchens[0],item)
+    data.pop('delivery_date')
+    response=signed_in.post('/billing/new/',data,HTTP_HOST=HOST)
+    assert response.status_code==200 and 'delivery_date' in response.context['form'].errors
+    assert response.context['form'].fields['delivery_date'].required
+    with tenant_context(kitchens[0]):
+        before=Order.objects.count()
+        with pytest.raises(ValueError,match='delivery date'):
+            create_staff_order(kitchens[0],name='Date test',phone='919999999999',channel='manual',payment_mode='cod',requested=[(item.pk,1,'lunch')],token='missing-date',actor='test',fulfilment_method='collection')
+        assert Order.objects.count()==before
+    data['delivery_date']='2026-12-15'
+    assert signed_in.post('/billing/new/',data,HTTP_HOST=HOST).status_code==302
+    with tenant_context(kitchens[0]):
+        order=Order.objects.get()
+        assert order.delivery_date.isoformat()=='2026-12-15'

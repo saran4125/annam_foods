@@ -429,6 +429,9 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
     existing = Order.objects.filter(external_ref=external_ref).first()
     if existing:
         return existing
+    from datetime import date
+    if not isinstance(delivery_date, date):
+        raise ValueError('Choose a delivery date before saving the booking.')
     if not zone and fulfilment_method not in ('collection', 'courier'):
         raise ValueError("Select a delivery area or explicitly choose collection / takeaway.")
     if zone and fulfilment_method in ('collection', 'courier'):

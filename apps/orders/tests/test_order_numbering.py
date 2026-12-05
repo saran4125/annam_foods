@@ -1,3 +1,4 @@
+from django.utils import timezone
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from apps.catalog.models import MenuItem
 def staff(tenant, item, token, channel='manual'):
     return create_staff_order(tenant, name='Number buyer', phone='919123456789', channel=channel,
         payment_mode='cod', requested=[(item.pk, 1, 'snacks' if item.fulfilment == 'courier' else 'lunch')],
-        token=token, actor='test', fulfilment_method='collection')
+        token=token, actor='test', fulfilment_method='collection', delivery_date=timezone.localdate())
 
 
 def test_website_manual_and_whatsapp_share_continuous_numbers_and_retries_keep_reference(kitchen, shop):

@@ -92,7 +92,7 @@ def invoice_pdf(invoice):
     shipping=[para('Collection details' if bill['collection'] else 'Shipping address',bold=True),para(buyer.get('name'),bold=True,size=12),para(buyer.get('phone'))]
     if bill['collection']:shipping.append(para('Collection'))
     if bill['address_lines']:shipping.extend(para(line,bold=True,size=10) for line in bill['address_lines'])
-    if bill['delivery_date']:shipping.append(para(('Collection' if bill['collection'] else 'Delivery')+': '+bill['delivery_date'].strftime('%d-%m-%Y'),size=8))
+    shipping.append(para(('Collection date' if bill['collection'] else 'Delivery date')+': '+(bill['delivery_date'].strftime('%d-%m-%Y') if bill['delivery_date'] else 'Not recorded'),bold=True,size=12))
     if buyer.get('gstin'):shipping.append(para('GSTIN: '+buyer['gstin']))
     order_meta=[para('Order No: '+str(bill['order_reference']),bold=True,size=8,align=TA_RIGHT)]
     if buyer.get('slot'):order_meta.append(para('Meal: '+buyer['slot'],size=8,align=TA_RIGHT))
