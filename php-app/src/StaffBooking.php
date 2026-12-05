@@ -40,7 +40,8 @@ final class StaffBooking {
                 $selected=$this->store->db->one('SELECT pincode FROM delivery_deliveryzone WHERE tenant_id=? AND id=? AND active',[$this->store->id(),$details['zone_id']])??throw new HttpError(422,'Choose an active delivery area.');$details['pincode']=$selected['pincode'];$delivery=(new Delivery($this->store))->local($details['pincode'],$keys,$subtotal,$details['zone_id']);$zone=$delivery['zone'];$fee=$delivery['fee'];
             }
             $slot=count(array_unique($keys))===1?$this->store->db->one('SELECT * FROM catalog_slot WHERE tenant_id=? AND key=?',[$this->store->id(),$keys[0]]):null;
-            $date=!empty($input['delivery_date'])?Store::date($input['delivery_date']):null;
+            if(empty($input['delivery_date']))throw new HttpError(422,'Choose a delivery date before saving the booking.');
+            $date=Store::date((string)$input['delivery_date']);
             $quote=Pricing::totals($lines,$fee,$this->store->profile())+['zone'=>$zone,'kind'=>$deferred?'courier':'scheduled','slot'=>$slot,'date'=>$date,'courier_deferred'=>$deferred];
             return $orders->create($quote,$details,'billing:'.$token,$channel,$actor);
         });
