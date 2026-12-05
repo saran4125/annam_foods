@@ -43,7 +43,7 @@ final class InvoicePdf {
         $header='<table cellpadding="6" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="40%" style="font-size:9pt">'.$business.'</td><td width="24%" align="center"><b style="font-size:12pt">'.e($bill['document_title']).'</b>'.($bill['header_cod']?'<br><span style="font-size:11pt;background-color:#e5f2e9;color:#146936"><b> Cash on delivery </b></span>':'').'</td><td width="36%" align="right" style="font-size:8pt">'.$meta.'</td></tr></table>';
         $shipping='<b>'.($bill['collection']?'Collection details':'Shipping address').'</b><br><b style="font-size:12pt">'.e($buyer['name']??'').'</b><br>'.e($buyer['phone']??'');
         if($bill['collection'])$shipping.='<br>Collection';if($bill['address_lines'])$shipping.='<br><b style="font-size:10pt">'.implode('<br>',array_map(__NAMESPACE__.'\\e',$bill['address_lines'])).'</b>';
-        if($bill['delivery_date'])$shipping.='<br>'.($bill['collection']?'Collection':'Delivery').': '.e(date('d-m-Y',strtotime($bill['delivery_date'])));
+        if($bill['delivery_date'])$shipping.='<br><b style="font-size:12pt">'.($bill['collection']?'Collection date':'Delivery date').': '.e(date('d-m-Y',strtotime($bill['delivery_date']))).'</b>';
         if(!empty($buyer['gstin']))$shipping.='<br>GSTIN: '.e($buyer['gstin']);
         $order='<b>Order No:</b> '.e($buyer['order_no']??'');if(!empty($buyer['slot']))$order.='<br><b>Meal:</b> '.e($buyer['slot']);
         $header.='<table cellpadding="8" width="100%" style="border-bottom:0.5px solid #777"><tr><td width="70%">'.$shipping.'</td><td width="30%" align="right" style="font-size:8pt">'.$order.'</td></tr></table><br>';
