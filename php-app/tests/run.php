@@ -459,7 +459,7 @@ try {
     test('main receipt presentation keeps exact decimals and deduplicated snapshot addresses',function(){
         $invoice=['seller'=>['name'=>'Frozen seller','logo_url'=>'','gst_mode'=>'unregistered'],'buyer'=>['delivery_address'=>['line1'=>'Test street','line2'=>'TEST STREET','city'=>'Chennai','state'=>'Tamil Nadu','pincode'=>'600004','country'=>'India']],'lines'=>[['description'=>'Frozen dish','quantity'=>8,'unit_price'=>'15','taxable'=>'120','tax'=>'0','discount'=>'0']],'payment_mode'=>'manual','kind'=>'bill'];$before=$invoice;
         $bill=Annam\ReceiptPresentation::details($invoice,['payment_received'=>true,'payment_refunded'=>false,'settlement_reference'=>'fixture','amount_due'=>'0.00']);
-        check($bill['lines'][0]['unit_price']==='15.00'&&$bill['lines'][0]['amount']==='120.00','Receipt decimals differ from main');check($bill['address_lines']===['Test street','Chennai, Tamil Nadu, 600004, India'],'Receipt address differs from main');check($bill['payment_label']==='Manual payment'&&$invoice===$before,'Presentation changed frozen values');
+        check($bill['lines'][0]['unit_price']==='15.00'&&$bill['lines'][0]['amount']==='120.00','Receipt decimals differ from main');check($bill['address_lines']===['Test street','600004'],'Entered address or pincode missing');check($bill['payment_label']==='Manual payment'&&$invoice===$before,'Presentation changed frozen values');
         $invoice['payment_mode']='cod';$invoice['buyer']['delivery_address']['fulfilment']='Collection';$cod=Annam\ReceiptPresentation::details($invoice,['payment_received'=>false,'payment_refunded'=>false]);check($cod['cash_on_delivery']&&!$cod['payment_received']&&$cod['collection']&&in_array('Test street',$cod['address_lines'],true),'COD label or collection address lost');
     });
     test('saved display order survives partial edits and wins over category ordering',function()use($store,$resources){
@@ -815,6 +815,15 @@ try {
         check(Annam\CleanUrls::link('https://example.com/menu/?date='.$today,'/')==='https://example.com/menu/?date='.$today,'External URL changed');
         $html=Annam\CleanUrls::html('<a href="/menu/?date='.$today.'&amp;slot=breakfast">Breakfast</a><a href="/cart/">Cart</a>','/');check(str_contains($html,'href="/menu/today/breakfast/"')&&str_contains($html,'href="/cart/"'),'Rendered links remain query addresses');
         expectError(fn()=>Annam\CleanUrls::url('/menu/',['slot'=>'bad']),404);
+    });
+    test('invoice address prints entered lines and pincode once without zone metadata',function(){
+        $invoice=['seller'=>['name'=>'Seller','logo_url'=>'','gst_mode'=>'unregistered'],'buyer'=>['delivery_address'=>['line1'=>"12 EXAMPLE APARTMENTS\nCHENNAI India - 600017",'line2'=>'','area'=>'Thygarayanagar (T. Nagar)','city'=>'Chennai','state'=>'Tamil Nadu','country'=>'India','pincode'=>'600017']],'lines'=>[],'payment_mode'=>'cod','kind'=>'bill'];$before=$invoice;
+        $view=Annam\ReceiptPresentation::details($invoice,['payment_received'=>false,'payment_refunded'=>false]);
+        check($view['address_lines']===['12 EXAMPLE APARTMENTS','CHENNAI India - 600017'],'Auto-generated address lines still appended');
+        check($invoice===$before,'Stored address snapshot changed');
+        $invoice['buyer']['delivery_address']['line1']='12 Customer Street';$invoice['buyer']['delivery_address']['line2']='Second floor';
+        $view=Annam\ReceiptPresentation::details($invoice,['payment_received'=>false,'payment_refunded'=>false]);
+        check($view['address_lines']===['12 Customer Street','Second floor','600017'],'Entered second line or pincode lost');
     });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";

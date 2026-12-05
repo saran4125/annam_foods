@@ -6,8 +6,15 @@ namespace Annam;
 final class ReceiptPresentation {
     public static function details(array $invoice,array $payment):array {
         $seller=$invoice['seller'];$buyer=$invoice['buyer'];$address=$buyer['delivery_address']??[];$addressLines=[];$seen=[];
-        foreach(['line1','line2','address','street','area','landmark'] as $key){$value=trim((string)($address[$key]??''));$fold=mb_strtolower($value);if($value!==''&&!isset($seen[$fold])){$addressLines[]=$value;$seen[$fold]=true;}}
-        $locality=implode(', ',array_filter(array_map(fn($key)=>trim((string)($address[$key]??'')),['city','state','pincode','country']),fn($value)=>$value!==''));if($locality!=='')$addressLines[]=$locality;
+        // Print the entered street address, without appending delivery-zone metadata.
+        foreach(['line1','line2','address','street','landmark'] as $key){
+            foreach(preg_split('/\R/',trim((string)($address[$key]??''))) as $line){
+                $value=trim($line);$fold=mb_strtolower(preg_replace('/\s+/u',' ',$value));
+                if($value!==''&&!isset($seen[$fold])){$addressLines[]=$value;$seen[$fold]=true;}
+            }
+        }
+        $pincode=trim((string)($address['pincode']??''));
+        if($pincode!==''&&!preg_match('/(?<![\pL\pN])'.preg_quote($pincode,'/').'(?![\pL\pN])/iu',implode(' ',$addressLines)))$addressLines[]=$pincode;
         $billingAddress=trim((string)($buyer['billing_address']??''));$billingLines=$billingAddress!==''?array_values(array_filter(array_map('trim',preg_split('/\R/',$billingAddress)),fn($line)=>$line!=='')):$addressLines;
         $lines=[];$discount=0;foreach($invoice['lines'] as $index=>$line){$entry=$line;$source=$invoice['source_items'][$index]??[];$fallback=($source['name']??null)===($line['description']??'')?($source['meal_key']??$source['meal_label']??''):'';$key=strtolower(trim((string)($line['meal_key']??$fallback)));$entry['meal_label']=['breakfast'=>'Breakfast','lunch'=>'Lunch','dinner'=>'Dinner'][$key]??'';$entry['amount']=Money::decimal(Money::parse($line['taxable'])+Money::parse($line['tax']));$entry['unit_price']=Money::decimal(Money::parse($line['unit_price']));$entry['discount_amount']=Money::parse((string)($line['discount']??'0'));$discount+=$entry['discount_amount'];$lines[]=$entry;}
         $logo=image_url($seller['logo_url']??'');if(($seller['logo_url']??'')==='/static/branding/annam-bill-logo.png')$logo='/media/brand/annam-bill-logo.png';
