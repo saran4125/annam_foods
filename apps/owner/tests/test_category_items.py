@@ -11,7 +11,7 @@ def items_url(category):
 
 
 def product_data(**overrides):
-    return {'name':'New Podi','price':'125','fulfilment':'courier','sort':'0','active':'on','description':'',**overrides}
+    return {'name':'New Podi','price':'125','fulfilment':'courier','sort':'1','active':'on','description':'',**overrides}
 
 
 def test_category_name_and_product_count_open_the_item_list(signed_in,catalog):

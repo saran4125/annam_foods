@@ -28,7 +28,7 @@
 </div>
 
 {% if sub_shelves %}
-<div class="sub-shelves" aria-label="Narrow down">
+<div class="sub-shelves" aria-label="Subcategories">
   {% for c in sub_shelves %}
   <a class="sub-shelf" href="{% url 'storefront:shop_category' c.slug %}">
     {% if c.image %}<img src="{{ c.image.url }}" alt="" width="64" height="64" loading="lazy">{% endif %}

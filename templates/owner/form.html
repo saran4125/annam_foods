@@ -27,6 +27,13 @@
         {% if field.value and field.value.url %}<label class="o-check"><input type="checkbox" name="{{ field.html_name }}-clear"><span class="o-switch-ui" aria-hidden="true"><i></i></span><span class="o-toggle-copy"><b>Remove current photo</b></span>{% include "owner/_toggle_state.html" %}</label>{% endif %}
         {% for e in field.errors %}<em class="o-error">{{ e }}</em>{% endfor %}
       </div>
+    {% elif field.name == "subcategories" %}
+      <fieldset class="o-field o-field-wide" data-subcategory-picker>
+        <legend>{{ field.label }}</legend><small>{{ field.help_text }}</small>
+        <input type="search" class="o-input" aria-label="Search subcategories" placeholder="Search categories…" data-subcategory-search>
+        {% for cb in field %}<label class="o-check" data-subcategory-option>{{ cb.tag }}<span class="o-switch-ui" aria-hidden="true"><i></i></span><span>{{ cb.choice_label }}</span></label>{% endfor %}
+        {% for e in field.errors %}<em class="o-error">{{ e }}</em>{% endfor %}
+      </fieldset>
     {% elif field.name == "weekdays" or field.name == "slot_keys" %}
       <fieldset class="o-field o-field-wide{% if field.errors %} has-error{% endif %}"{% if field.name == 'weekdays' %} data-meal-only{% endif %}>
         <legend>{{ field.label }}</legend>
@@ -50,4 +57,5 @@
     <button class="o-btn o-btn-primary" type="submit">Save {{ entry_label }}</button>
   </div>
 </form>
+{% if form.subcategories %}<script>document.querySelector('[data-subcategory-search]').addEventListener('input',function(){const q=this.value.toLocaleLowerCase();document.querySelectorAll('[data-subcategory-option]').forEach(el=>el.hidden=!el.textContent.toLocaleLowerCase().includes(q));});</script>{% endif %}
 {% endblock %}

@@ -182,7 +182,7 @@ def shop_categories():
     shelves = []
     for c in categories:
         count = len(products) if c.slug == 'shop' else sum(belongs_to_family(item, families[c.pk]) for item in products)
-        if (c.parent_id is None or c.slug == 'shop') and count:
+        if count:
             c.item_count = count
             shelves.append(c)
     return shelves
@@ -230,7 +230,8 @@ def search_shop(*, category=None, query="", sort="featured"):
         for word in query.split()[:5]:
             items = items.filter(Q(name__icontains=word) | Q(description__icontains=word))
     from .display_order import with_position
-    return with_position(items,"shop").order_by(*SHOP_SORTS.get(sort, SHOP_SORTS["featured"]))
+    group = "category:" + str(category.pk) if category is not None and category.slug != "shop" else "shop"
+    return with_position(items,group).order_by(*SHOP_SORTS.get(sort, SHOP_SORTS["featured"]))
 
 
 def popular_shop_items(limit=12):

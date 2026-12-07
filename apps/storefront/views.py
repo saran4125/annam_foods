@@ -145,7 +145,7 @@ def home(request):
     numbers = []
     if shelves or highlights:
         numbers = [  # (count, label, sub-line, icon)
-            (sum(c.item_count for c in shelves), "Pantry products", "made in our kitchen", "bag"),
+            ((shop_items().count() if shelves else 0), "Pantry products", "made in our kitchen", "bag"),
             (MenuItem.objects.filter(active=True, fulfilment="scheduled").count(), "Daily dishes", "breakfast to dinner", "clock"),
             (len(shelves), "Categories", "podis to pickles", "leaf"),
             (DeliveryZone.objects.filter(active=True).count(), "Delivery areas", "and growing", "pin"),
@@ -366,7 +366,7 @@ def _about_context(tenant):
             break
     shelves = shop_categories() if _shop_enabled(tenant) else []
     stats = [
-        (sum(c.item_count for c in shelves), "Pantry products", "made in our kitchen", "bag"),
+        ((shop_items().count() if shelves else 0), "Pantry products", "made in our kitchen", "bag"),
         (MenuItem.objects.filter(active=True, fulfilment="scheduled").count(), "Daily dishes", "breakfast to dinner", "clock"),
         (len(shelves), "Categories", "podis to pickles", "leaf"),
         (DeliveryZone.objects.filter(active=True).count(), "Delivery areas", "and growing", "pin"),

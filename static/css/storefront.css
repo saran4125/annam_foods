@@ -1415,3 +1415,8 @@ h3{font-weight:600}
 [data-home-section] .feature,[data-home-section] .closing-main{padding-top:24px;padding-bottom:24px}
 .menu-page-intro{margin:16px 0 20px}
 }
+
+/* Stock state must stay legible against cream cards, including meal covers. */
+[data-stock-status].pill-shut{color:#B91C1C;background:#FEE2E2;border:1px solid #FCA5A5;font-size:14px;font-weight:700;line-height:1.4;padding:6px 12px;opacity:1;display:inline-flex;align-items:center}
+
+.sub-shelves{max-width:100%;overflow-x:auto}.sub-shelf{max-width:100%;white-space:normal;overflow-wrap:anywhere}

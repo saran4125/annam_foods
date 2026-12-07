@@ -425,3 +425,5 @@ select.o-input{appearance:none;padding-right:36px;cursor:pointer;
 .o-body .o-check:not(.o-day-dish){width:fit-content;max-width:100%;display:inline-flex;justify-content:flex-start;align-items:center;gap:12px;padding:10px 14px}
 .o-body .o-check .o-toggle-copy{flex:0 1 auto}
 .o-body .o-check .o-toggle-state{margin-left:8px}
+
+[data-subcategory-option][hidden]{display:none!important}

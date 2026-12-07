@@ -78,9 +78,9 @@ class DishForm(StyledForm):
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
         help_texts = {"fulfilment": "Daily meal = cooked for a slot. Shop item = packed and shipped.",
                       "active": "Untick to hide it from the website (sold out, seasonal…).",
-                      "sort": "Lower numbers appear first in menus and the shop. Choose a position from 1. Other dishes shift automatically within this meal or Shop. Home favourites remain grouped separately."}
+                      "sort": "Lower numbers appear first in menus and the shop. Choose a position from 1. Other dishes shift automatically within this category, meal or Shop list. Home favourites remain grouped separately."}
 
-    def __init__(self, *args, menu_slot=None, menu_date=None, **kwargs):
+    def __init__(self, *args, menu_slot=None, menu_date=None, display_category=None, **kwargs):
         self.legacy_schedule = bool(args and args[0] is not None and ('slot' in args[0] or 'weekdays' in args[0]) and args[0].get('membership_editor') != '1')
         self.menu_slot = menu_slot
         self.menu_date = menu_date
@@ -90,7 +90,7 @@ class DishForm(StyledForm):
         from apps.catalog.display_order import position
         from apps.catalog.library import meal_keys
         keys = ["shop"] if self.instance.fulfilment == "courier" else (meal_keys(self.instance) if self.instance.pk else [])
-        self.display_group = menu_slot.key if menu_slot else (keys[0] if keys else None)
+        self.display_group = ("category:" + str(display_category.pk)) if display_category and display_category.slug not in ("breakfast", "lunch", "dinner", "shop") else (menu_slot.key if menu_slot else (keys[0] if keys else None))
         if self.instance.pk and self.display_group:
             self.initial["sort"] = max(1,position(self.instance,self.display_group))
         self.fields["sort"].widget.attrs["min"] = 1
@@ -212,9 +212,11 @@ class DishForm(StyledForm):
 
 
 class CategoryForm(StyledForm):
+    subcategories = forms.ModelMultipleChoiceField(queryset=MenuCategory.all_tenants.none(), required=False,
+        widget=forms.CheckboxSelectMultiple, help_text="Choose existing categories to show above this category’s products. They stay visible separately. Each category has one parent; selecting it here moves its nesting link only.")
     class Meta(BaseMeta):
         model = MenuCategory
-        fields = ["name", "slug", "description", "sort", "active", "order_separately"]
+        fields = ["name", "slug", "description", "subcategories", "sort", "active", "order_separately"]
         labels = {"sort": "Display order", "active": "Visible", "order_separately": "Order separately"}
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
         help_texts = {"slug": "The web address, e.g. /shop/podi/. Leave blank to make one from the name.", "sort":"Lower numbers show this category earlier."}
@@ -222,6 +224,19 @@ class CategoryForm(StyledForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["slug"].required = False
+        self.fields["subcategories"].queryset = MenuCategory.objects.exclude(pk=self.instance.pk).order_by("sort", "name", "pk")
+        if self.instance.pk:
+            self.initial["subcategories"] = list(MenuCategory.objects.filter(parent=self.instance).values_list("pk", flat=True))
+
+    @transaction.atomic
+    def save(self, commit=True):
+        from apps.catalog.display_order import lock_store
+        from apps.catalog.category_tree import set_subcategories
+        lock_store()
+        category = super().save(commit=commit)
+        if commit:
+            set_subcategories(category, list(self.cleaned_data["subcategories"]))
+        return category
 
     def clean_image(self):
         return _check_image(self.cleaned_data.get("image"))

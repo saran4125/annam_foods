@@ -297,8 +297,8 @@ def resource_list(request, key, *, category=None):
     if key == "dishes":
         from apps.catalog.display_order import with_position
         group = (menu["meal"] if menu and menu["kind"]=="scheduled" else "shop")
-        if category and category.slug in ("breakfast","lunch","dinner","shop"):group=category.slug
-        qs=with_position(qs,group).order_by("-active","display_position","-sort_priority","name","pk")
+        if category:group = category.slug if category.slug in ("breakfast","lunch","dinner","shop") else "category:" + str(category.pk)
+        qs=with_position(qs,group).order_by("display_position","-sort_priority","name","pk")
     elif res.order_by:
         qs = qs.order_by(*res.order_by,"pk")
     query = request.GET.get("q", "").strip()[:80]
@@ -394,7 +394,7 @@ def resource_edit(request, key, pk=None, *, category=None):
     res = _resource(key)
     obj = get_object_or_404(res.model, pk=pk, **({'pk__in':category_items(category).values('pk')} if category else {})) if pk else None
     return_url = _safe_next(request, reverse("owner:category_items",args=[category.pk]) if category else reverse("owner:list", args=[key]))
-    form_kwargs = {}
+    form_kwargs = {"display_category": category} if key == "dishes" else {}
     menu = None
     if key == "dishes" and category is None and request.GET.get("type") in ("scheduled", "courier"):
         from .menu_services import menu_selection
