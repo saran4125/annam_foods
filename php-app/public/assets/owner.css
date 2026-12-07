@@ -437,3 +437,5 @@ select.o-input{appearance:none;padding-right:36px;cursor:pointer;
 .o-pagination-gap{padding:0 2px;color:var(--ink-3)}
 .o-pagination-direction{gap:8px}
 @media(max-width:480px){.o-pagination-controls{gap:6px}.o-pagination .o-btn{padding:10px 12px}.o-pagination-direction{order:1}.o-pagination-direction:first-child{margin-left:15%}.o-pagination-direction:last-child{margin-right:15%}}
+
+[data-subcategory-option][hidden]{display:none!important}

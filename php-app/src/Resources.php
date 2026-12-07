@@ -39,6 +39,7 @@ final class Resources {
         return $this->store->db->one('SELECT * FROM ' . $spec['table'] . ' WHERE tenant_id=? AND id=?', [$this->store->id(), $id]) ?? throw new HttpError(404, 'Record not found.');
     }
     public function save(string $key, ?int $id, array $input, array $files = []): int {
+        if($key==='categories'&&!empty($input['subcategories_present']))return $this->store->db->transaction(function()use($key,$id,$input,$files){$this->store->lock();$saved=$this->saveRecord($key,$id,$input,$files);(new CategoryTree($this->store))->setChildren($saved,$input['subcategories']??[]);return $saved;});
         if($key==='dishes'&&(array_key_exists('sort',$input)||!empty($input['menu_date'])))return $this->store->db->transaction(function()use($key,$id,$input,$files){
             $this->store->lock();$previous=$id?$this->get($key,$id):[];$stock=null;if(!empty($input['menu_date'])&&!empty($input['menu_slot_id'])&&($input['fulfilment']??$previous['fulfilment']??'')==='scheduled'){$stock=!empty($input['in_stock']);$input['in_stock']=$previous['in_stock']??true;}$saved=$this->saveRecord($key,$id,$input,$files);if($stock!==null)(new Inventory($this->store))->setMealStock($saved,(string)$input['menu_date'],(int)$input['menu_slot_id'],$stock);
             if(array_key_exists('sort',$input))(new DisplayOrder($this->store))->move($saved,(int)$input['sort'],isset($input['display_group'])?(string)$input['display_group']:null,$previous,$input);return $saved;

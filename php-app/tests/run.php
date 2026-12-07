@@ -748,7 +748,7 @@ try {
         $db->rows('UPDATE catalog_menucategory SET parent_id=? WHERE tenant_id=? AND id=?',[$parent,$store->id(),$child]);
         $ids=[];foreach(['Visible','Sold out','Hidden'] as $i=>$name)$ids[]=$resources->save('dishes',null,['name'=>$name,'price'=>'12','category_id'=>$child,'fulfilment'=>'courier','active'=>$i!==2,'in_stock'=>$i===0,'is_veg'=>1]);
         $public=new Annam\PublicCatalog($store);$shelves=array_column($public->shelves(),null,'id');
-        check($shelves[$parent]['item_count']===2&&!isset($shelves[$child]),'Counts hid sold-out items or exposed child shelves');
+        check($shelves[$parent]['item_count']===2&&$shelves[$child]['item_count']===2,'Counts hid sold-out items or nested standalone shelves');
         check(array_column($public->children($parent),'id')===[$child],'Child navigation missing');
         $db->rows('UPDATE catalog_menuitem SET tenant_id=? WHERE tenant_id=? AND id=?',[$other,$store->id(),$ids[0]]);
         $shelves=array_column((new Annam\PublicCatalog($store))->shelves(),null,'id');check($shelves[$parent]['item_count']===1,'Foreign product leaked into shelf counts');
@@ -830,6 +830,34 @@ try {
         $input=['token'=>$token,'name'=>'Date test','phone'=>'919876543219','zone_id'=>'collection','booking_lines'=>[['item'=>$item,'quantity'=>1,'meal'=>'snacks']]];
         $before=count($orders->all());expectError(fn()=>$orders->staff($input,'tester'),422);check(count($orders->all())===$before,'Missing date created an order');
         $input['delivery_date']='2026-12-15';$order=$orders->staff($input,'tester');check($order['delivery_date']==='2026-12-15','Chosen date was not saved');
+    });
+    test('category nesting keeps standalone shelves and rejects cycles and foreign links',function()use($store,$resources,$db,$other){
+        $parent=$resources->save('categories',null,['name'=>'Test parent shelf','slug'=>'test-parent-shelf','active'=>1]);
+        $child=$resources->save('categories',null,['name'=>'Test child shelf','slug'=>'test-child-shelf','active'=>1]);
+        $item=$resources->save('dishes',null,['name'=>'Nested product','fulfilment'=>'courier','category_id'=>$child,'price'=>'20','active'=>1]);
+        $tree=new Annam\CategoryTree($store);$tree->setChildren($parent,[$child]);
+        $public=new Annam\PublicCatalog($store);$shelves=array_column($public->shelves(),'id');
+        check(in_array($parent,$shelves)&&in_array($child,$shelves),'Nested category lost standalone shelf');
+        check(in_array($child,array_column($public->children($parent),'id')),'Missing subcategory card');
+        $listed=$store->pageItems('courier','',$parent,1,30);check(in_array($item,array_column($listed['records'],'id')),'Parent missing child products');
+        expectError(fn()=>$tree->setChildren($child,[$parent]),422);expectError(fn()=>$tree->setChildren($parent,[$parent]),422);
+        $foreign=insert($db,'catalog_menucategory',['tenant_id'=>$other,'name'=>'Foreign child','slug'=>'foreign-child','sort'=>0,'active'=>true,'description'=>'','image'=>'','order_separately'=>false]);
+        expectError(fn()=>$tree->setChildren($parent,[$foreign]),422);
+        check((int)$resources->get('categories',$child)['parent_id']===$parent,'Rejected change altered nesting');
+        $tree->setChildren($parent,[]);check($resources->get('categories',$child)['parent_id']===null,'Removed nesting did not clear link');check((int)$store->item($item)['category_id']===$child,'Removed nesting moved product');
+    });
+    test('custom category rank remains independent of other categories and Shop moves',function()use($store,$resources){
+        $cat=$resources->save('categories',null,['name'=>'Vathal test','slug'=>'vathal-test','active'=>1]);
+        $otherCat=$resources->save('categories',null,['name'=>'Other rank category','slug'=>'other-rank-category','active'=>1]);
+        $ids=[];foreach(['A','B','C'] as $index=>$name)$ids[]=$resources->save('dishes',null,['name'=>'Rank '.$name,'fulfilment'=>'courier','category_id'=>$cat,'price'=>'20','active'=>1,'sort'=>$index+1]);
+        (new Annam\Catalog($store))->addToCategory($otherCat,$ids);
+        $target=$store->item($ids[2]);$order=new Annam\DisplayOrder($store);$key='category:'.$cat;
+        $order->move($ids[2],2,$key,$target,[]);
+        $result=$store->pageItems('courier','',$cat,1,30);check(array_map('intval',array_column($result['records'],'id'))===[$ids[0],$ids[2],$ids[1]],'Local category order incorrect');
+        $order->move($ids[1],1,'category:'.$otherCat,$store->item($ids[1]),[]);
+        $order->move($ids[1],1,'shop',$store->item($ids[1]),[]);
+        $result=$store->pageItems('','',$cat,1,30);check(array_map('intval',array_column($result['records'],'id'))===[$ids[0],$ids[2],$ids[1]],'Other list shifted local ranks');
+        check(Annam\DisplayOrder::position($store->item($ids[2]),$key)===2,'Reopened position differs from saved position');
     });
     Annam\Http::$transport=null;
     echo "$passed behavioural tests passed. All fixture records rolled back.\n";

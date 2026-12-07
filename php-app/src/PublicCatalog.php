@@ -30,7 +30,7 @@ final class PublicCatalog {
     public function shelves():array {
         $result=[];
         foreach($this->categories as $category){
-            if(!$category['active']||!$category['slug']||($category['parent_id']&&$category['slug']!=='shop'))continue;
+            if(!$category['active']||!$category['slug'])continue;
             $category['item_count']=$this->count($category);
             if($category['item_count'])$result[]=$category;
         }
@@ -54,7 +54,7 @@ final class PublicCatalog {
 
     public function numbers():array {
         return array_values(array_filter([
-            [array_sum(array_column($this->shelves(),'item_count')),'Pantry products','made in our kitchen','bag'],
+            [count($this->products),'Pantry products','made in our kitchen','bag'],
             [count(array_filter($this->store->items('scheduled'),fn($item)=>$item['active'])),'Daily dishes','breakfast to dinner','dish'],
             [count($this->shelves()),'Categories','podis to pickles','leaf'],
             [(int)$this->store->db->one('SELECT count(*) AS n FROM delivery_deliveryzone WHERE tenant_id=? AND active',[$this->store->id()])['n'],'Delivery areas','and growing','pin'],

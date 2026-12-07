@@ -81,7 +81,7 @@ final class Store {
                 array_push($params,$meal,$meal);
             }
         }
-        $position=DisplayOrder::sql($kind==='courier'?'shop':$meal);
+        $position=DisplayOrder::sql($category?'category:'.$category:($kind==='courier'?'shop':$meal));
         $order=match($sort){'price'=>'CAST(i.price AS DECIMAL) ASC,i.name,i.id','-price'=>'CAST(i.price AS DECIMAL) DESC,i.name,i.id','name'=>'i.name,i.id',default=>$position.',i.sort_priority DESC,i.name,i.id'};$total=(int)$this->db->one('SELECT COUNT(*) AS n FROM catalog_menuitem i'.$where,$params)['n'];$page=max(1,min($page,max(1,(int)ceil($total/$size))));$records=$this->db->rows('SELECT i.*,c.name AS category_name FROM catalog_menuitem i LEFT JOIN catalog_menucategory c ON c.id=i.category_id AND c.tenant_id=i.tenant_id'.$where.' ORDER BY '.$order.' LIMIT '.$size.' OFFSET '.(($page-1)*$size),$params);$records=(new Inventory($this))->decorate($records);return compact('records','total','page');
     }
     public function item(int $id): array {
