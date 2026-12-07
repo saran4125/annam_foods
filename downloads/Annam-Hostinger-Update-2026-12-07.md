@@ -9,9 +9,9 @@ This document is for updating the Hostinger installation. The Python and PHP sou
 
 - Repository: https://github.com/saran4125/annam_foods
 - PHP branch: `php-rebuild`
-- PHP change commit: `7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15`
+- PHP change commit: `9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d`
 - Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
-- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d
 
 Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
 
@@ -67,8 +67,8 @@ A category without subcategories retains its normal product listing. Subcategory
 ### Admin workflow
 
 1. Open Categories and edit the category that should contain subcategories.
-2. Use the new Subcategories search field to find existing categories.
-3. Select the desired categories and save.
+2. Under **Related categories**, click **Select existing categories** and search in the picker.
+3. Tick the desired categories, click **Done**, then save the category.
 4. Reopen the form to confirm the selections are saved.
 
 The existing category tree has **one nesting parent per category**. Selecting a category under a different parent moves its nesting link; it does not move its products or remove its standalone category page. Deselecting a child removes the nesting link without deleting the category or its products. Subcategory cards follow the existing category Display order.
@@ -78,7 +78,7 @@ Server-side validation rejects self-links, circular nesting and categories from 
 ## 4. Clearer shop category navigation — latest visual update
 
 - **Keep the horizontal category filter strip on the main `/shop/` page**, including main-Shop search/pagination. **Hide it only on individual `/shop/<category>/` pages.** This is determined by whether a category is selected, regardless of how the customer opens the page. The homepage category section remains available.
-- Replace the small subcategory pills with a section headed **Browse subcategories**, followed by **Choose a category to view its products.**
+- Replace the small subcategory pills with a section headed **Related items**, followed by **Explore more from our kitchen.**
 - Each subcategory is a larger clickable card, with an 80px image (or styled initial when no image exists), a bold category name and **View products →**.
 - Cards use a light orange background `#FFF1DF`, orange border `#F4B26A`, rounded corners and a visible keyboard focus outline. The layout uses multiple columns on desktop and reflows on mobile without a horizontal page scroll.
 - Category pages include a **← Shop all products** link. Search, product count, sorting and the products stay below the subcategory cards.
@@ -89,11 +89,37 @@ If the earlier 7 December category/stock update is already installed, this visua
 1. `php-app/views/shop.php` → `annam-private/views/shop.php`
 2. `php-app/public/assets/storefront.css` → `public_html/assets/storefront.css`
 
-Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15
+Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d
 
-If the larger-card design is already installed, this latest correction only updates `php-app/views/shop.php` → `annam-private/views/shop.php`; the existing CSS can remain.
+The earlier filter-only correction changed only the Shop template. For the latest selector changes, upload all four files listed in section 5 below.
 
 After uploading, clear relevant caches. Verify the filter strip is visible on the main Shop page, clicking a filter opens the selected category without that strip, the larger subcategory cards remain above products, every card opens the correct category, and 360px/390px layouts have no overflow. Confirm ordinary search, price/name sorting and pagination still work.
+
+## 5. Simpler existing-category selector and Related items heading
+
+The website displays **Related items** instead of Browse subcategories. Existing category links and their products keep the same behaviour.
+
+The admin edit form no longer displays a long list of switches. It shows:
+
+- A **Select existing categories** button.
+- A selected-category count and removable name chips.
+- A searchable popup with ordinary checkboxes in a compact grid.
+- **Done** to return to the edit form; **Save category** applies the selection to the database.
+
+Search preserves all selections. Reopening the popup preserves changes made in the form. Removing a chip unticks its category. Escape/Close closes the popup without saving the main form. The existing server-side validation, store scoping, saved category links and main-Shop-only filter rule remain unchanged. No schema or data migration is required.
+
+If all earlier changes in this document are already installed, upload these four files for the latest selector/heading update:
+
+| Repository file | Hostinger destination |
+| --- | --- |
+| `php-app/views/resource-edit.php` | `annam-private/views/resource-edit.php` |
+| `php-app/views/shop.php` | `annam-private/views/shop.php` |
+| `php-app/public/assets/related-category-picker.css` **(new)** | `public_html/assets/related-category-picker.css` |
+| `php-app/public/assets/related-category-picker.js` **(new)** | `public_html/assets/related-category-picker.js` |
+
+Both new assets are required. Without JavaScript, the checkbox list remains available as a fallback. With JavaScript enabled, the closed picker leaves a compact selection summary on the form. No fresh-store setup or database replacement is needed.
+
+Verify search, selection, Done/reopen, chip removal, no-match feedback, keyboard closing, and saving/reopening the real category form. Check popup layout at 360px, 390px and desktop widths. Confirm closed-popup selections are included in the saved form and the website heading reads Related items.
 
 ## Files to update on Hostinger
 
@@ -111,6 +137,8 @@ Source directory mapping in the supplied hosting package:
 | `php-app/views/shop.php` | `annam-private/views/shop.php` |
 | `php-app/public/assets/storefront.css` | `public_html/assets/storefront.css` |
 | `php-app/public/assets/owner.css` | `public_html/assets/owner.css` |
+| `php-app/public/assets/related-category-picker.css` **(new)** | `public_html/assets/related-category-picker.css` |
+| `php-app/public/assets/related-category-picker.js` **(new)** | `public_html/assets/related-category-picker.js` |
 
 `php-app/tests/run.php` also has updated regression coverage; use it in a disposable test database, not against the hosted site's business database. The new CategoryTree class is loaded by the existing autoloader; no extra Composer package is required.
 
