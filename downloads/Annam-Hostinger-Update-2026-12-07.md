@@ -9,9 +9,9 @@ This document is for updating the Hostinger installation. The Python and PHP sou
 
 - Repository: https://github.com/saran4125/annam_foods
 - PHP branch: `php-rebuild`
-- PHP change commit: `75bb9c65cc17260192395e8ebd86980ca82363f0`
+- PHP change commit: `f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a`
 - Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
-- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...75bb9c65cc17260192395e8ebd86980ca82363f0
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a
 
 Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
 
@@ -62,7 +62,7 @@ Example: choose an existing category as a subcategory of Pakshanams. When the cu
 4. Clicking the subcategory opens its original category URL and its products.
 5. That subcategory also stays visible independently in the main category section, provided it is visible and contains eligible shop products.
 
-A category without subcategories retains its normal product listing. Subcategory navigation can scroll on small screens. Pantry product totals count unique products instead of summing overlapping parent/child shelf totals.
+A category without subcategories retains its normal product listing. Subcategory cards reflow into a vertical grid on small screens. Pantry product totals count unique products instead of summing overlapping parent/child shelf totals.
 
 ### Admin workflow
 
@@ -74,6 +74,24 @@ A category without subcategories retains its normal product listing. Subcategory
 The existing category tree has **one nesting parent per category**. Selecting a category under a different parent moves its nesting link; it does not move its products or remove its standalone category page. Deselecting a child removes the nesting link without deleting the category or its products. Subcategory cards follow the existing category Display order.
 
 Server-side validation rejects self-links, circular nesting and categories from another store. Existing visibility, stock, delivery and Order separately rules continue to apply. Nesting a category does not bypass checkout restrictions.
+
+## 4. Clearer shop category navigation — latest visual update
+
+- Remove the long horizontal category filter strip from both `/shop/` and individual category pages. The main category section on the home page remains available.
+- Replace the small subcategory pills with a section headed **Browse subcategories**, followed by **Choose a category to view its products.**
+- Each subcategory is a larger clickable card, with an 80px image (or styled initial when no image exists), a bold category name and **View products →**.
+- Cards use a light orange background `#FFF1DF`, orange border `#F4B26A`, rounded corners and a visible keyboard focus outline. The layout uses multiple columns on desktop and reflows on mobile without a horizontal page scroll.
+- Category pages include a **← Shop all products** link. Search, product count, sorting and the products stay below the subcategory cards.
+- No catalog relationships or products are changed by this visual update.
+
+If the earlier 7 December category/stock update is already installed, this visual follow-up changes only:
+
+1. `php-app/views/shop.php` → `annam-private/views/shop.php`
+2. `php-app/public/assets/storefront.css` → `public_html/assets/storefront.css`
+
+Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a
+
+After uploading, clear relevant caches. Verify the old filter strip is absent on the Shop and category pages, the cards appear above products, every card opens the correct category, and 360px/390px layouts have no overflow. Confirm ordinary search, price/name sorting and pagination still work.
 
 ## Files to update on Hostinger
 
