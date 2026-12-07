@@ -9,9 +9,9 @@ This document is for updating the Hostinger installation. The Python and PHP sou
 
 - Repository: https://github.com/saran4125/annam_foods
 - PHP branch: `php-rebuild`
-- PHP change commit: `33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9`
+- PHP change commit: `b96ac8e6bb3bd7eb8bd5182aac55780ebd23c9b2`
 - Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
-- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...b96ac8e6bb3bd7eb8bd5182aac55780ebd23c9b2
 
 Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
 
@@ -89,7 +89,7 @@ If the earlier 7 December category/stock update is already installed, this visua
 1. `php-app/views/shop.php` → `annam-private/views/shop.php`
 2. `php-app/public/assets/storefront.css` → `public_html/assets/storefront.css`
 
-Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9
+Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...b96ac8e6bb3bd7eb8bd5182aac55780ebd23c9b2
 
 The earlier filter-only correction changed only the Shop template. For the latest selector changes, upload all four files listed in section 5 below.
 
@@ -121,6 +121,17 @@ Both new assets are required. Without JavaScript, the checkbox list remains avai
 
 Verify search, selection, Done/reopen, chip removal, no-match feedback, keyboard closing, and saving/reopening the real category form. Check popup layout at 360px, 390px and desktop widths. Confirm closed-popup selections are included in the saved form and the website heading reads Related items.
 
+## 6. Remove the master Shop tile from the homepage carousel
+
+The Shop category represents every shop product, so it should not appear as an individual tile beside Podi, Sweets, Pickles and other real shelves.
+
+- Skip the category whose slug is `shop` when rendering the homepage category carousel.
+- Preserve all other eligible category tiles and the **Shop all** link.
+- Keep the master category in the database and admin. Do not delete it, change its visibility setting, move its products or alter order history.
+- Keep the main `/shop/` page and its category filter available. The earlier rule hiding that filter on individual category pages remains unchanged.
+
+For this latest change alone, update `php-app/views/home.php` → `annam-private/views/home.php`. No new assets or migration are needed. Confirm that the Shop circle is absent from the homepage carousel, other category tiles still open their products, and Shop all opens the complete catalog.
+
 ## Files to update on Hostinger
 
 Source directory mapping in the supplied hosting package:
@@ -135,6 +146,7 @@ Source directory mapping in the supplied hosting package:
 | `php-app/src/Store.php` | `annam-private/src/Store.php` |
 | `php-app/views/resource-edit.php` | `annam-private/views/resource-edit.php` |
 | `php-app/views/shop.php` | `annam-private/views/shop.php` |
+| `php-app/views/home.php` | `annam-private/views/home.php` |
 | `php-app/public/assets/storefront.css` | `public_html/assets/storefront.css` |
 | `php-app/public/assets/owner.css` | `public_html/assets/owner.css` |
 | `php-app/public/assets/related-category-picker.css` **(new)** | `public_html/assets/related-category-picker.css` |
