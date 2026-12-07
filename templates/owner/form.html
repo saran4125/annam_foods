@@ -1,4 +1,6 @@
 {% extends "owner/base.html" %}
+{% load storefront_extras %}
+{% block extra_head %}{% if form.subcategories %}<link rel="stylesheet" href="{% static_v 'css/related-category-picker.css' %}">{% endif %}{% endblock %}
 {% block title %}{% if obj %}Edit {{ obj }}{% else %}Add {{ entry_label }}{% endif %}{% endblock %}
 {% block heading %}<a class="o-crumb" href="{{ return_url }}">← {% if category %}{{ category.name }} items{% else %}{{ res.title }}{% endif %}</a><h1>{% if obj %}{{ obj }}{% else %}New {{ entry_label }}{% endif %}</h1>{% endblock %}
 {% block actions %}{% if obj %}<a class="o-btn o-danger-btn" href="{{ delete_url }}"><svg class="o-ic"><use href="#o-trash"/></svg>Delete</a>{% endif %}{% endblock %}
@@ -28,10 +30,17 @@
         {% for e in field.errors %}<em class="o-error">{{ e }}</em>{% endfor %}
       </div>
     {% elif field.name == "subcategories" %}
-      <fieldset class="o-field o-field-wide" data-subcategory-picker>
-        <legend>{{ field.label }}</legend><small>{{ field.help_text }}</small>
-        <input type="search" class="o-input" aria-label="Search subcategories" placeholder="Search categories…" data-subcategory-search>
-        {% for cb in field %}<label class="o-check" data-subcategory-option>{{ cb.tag }}<span class="o-switch-ui" aria-hidden="true"><i></i></span><span>{{ cb.choice_label }}</span></label>{% endfor %}
+      <fieldset class="o-field-wide rcp-picker" data-subcategory-picker>
+        <legend>Related categories</legend><p class="rcp-help">Select existing categories to show above these products. Save this category to apply your selection.</p>
+        <div class="rcp-toolbar"><button class="o-btn" type="button" data-rcp-open hidden>Select existing categories</button><span class="rcp-count" data-rcp-count aria-live="polite"></span></div>
+        <div class="rcp-summary" data-rcp-summary></div>
+        <dialog open class="rcp-dialog" aria-labelledby="related-picker-title">
+          <div class="rcp-dialog-head"><h2 id="related-picker-title">Select existing categories</h2><button class="o-btn" type="button" data-rcp-close aria-label="Close category selector">✕</button></div>
+          <input type="search" class="o-input rcp-search" aria-label="Search categories" placeholder="Search categories…" data-subcategory-search>
+          <div class="rcp-grid">{% for cb in field %}<label class="rcp-option" data-rcp-option data-name="{{ cb.choice_label }}">{{ cb.tag }}<span>{{ cb.choice_label }}</span></label>{% endfor %}</div>
+          <p data-rcp-empty hidden>No categories match your search.</p>
+          <div class="rcp-dialog-foot"><small>Your selection is applied when you save the category.</small><button class="o-btn o-btn-primary" type="button" data-rcp-close>Done</button></div>
+        </dialog>
         {% for e in field.errors %}<em class="o-error">{{ e }}</em>{% endfor %}
       </fieldset>
     {% elif field.name == "weekdays" or field.name == "slot_keys" %}
@@ -57,5 +66,7 @@
     <button class="o-btn o-btn-primary" type="submit">Save {{ entry_label }}</button>
   </div>
 </form>
-{% if form.subcategories %}<script>document.querySelector('[data-subcategory-search]').addEventListener('input',function(){const q=this.value.toLocaleLowerCase();document.querySelectorAll('[data-subcategory-option]').forEach(el=>el.hidden=!el.textContent.toLocaleLowerCase().includes(q));});</script>{% endif %}
+
 {% endblock %}
+
+{% block scripts %}{% if form.subcategories %}<script src="{% static_v 'js/related-category-picker.js' %}" defer></script>{% endif %}{% endblock %}

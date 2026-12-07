@@ -35,8 +35,8 @@
 
 {% if sub_shelves %}
 <section class="subcategory-section" aria-labelledby="subcategory-heading">
-  <h2 id="subcategory-heading">Browse subcategories</h2>
-  <p>Choose a category to view its products.</p>
+  <h2 id="subcategory-heading">Related items</h2>
+  <p>Explore more from our kitchen.</p>
   <div class="subcategory-grid">
   {% for c in sub_shelves %}
     <a class="subcategory-card" href="{% url 'storefront:shop_category' c.slug %}">

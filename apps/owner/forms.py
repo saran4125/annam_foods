@@ -213,7 +213,7 @@ class DishForm(StyledForm):
 
 class CategoryForm(StyledForm):
     subcategories = forms.ModelMultipleChoiceField(queryset=MenuCategory.all_tenants.none(), required=False,
-        widget=forms.CheckboxSelectMultiple, help_text="Choose existing categories to show above this category’s products. They stay visible separately. Each category has one parent; selecting it here moves its nesting link only.")
+        widget=forms.CheckboxSelectMultiple, label="Related categories", help_text="Select existing categories to display above these products.")
     class Meta(BaseMeta):
         model = MenuCategory
         fields = ["name", "slug", "description", "subcategories", "sort", "active", "order_separately"]

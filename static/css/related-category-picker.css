@@ -1,0 +1,24 @@
+/* Compact, searchable existing-category selection. */
+.rcp-picker{min-width:0;border:0;padding:0;margin:0}
+.rcp-picker legend{font-weight:700;margin-bottom:6px}
+.rcp-help{font-size:.88rem;color:var(--ink-3);line-height:1.5;margin:0 0 12px}
+.rcp-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.rcp-count{font-weight:650;font-size:.9rem;color:var(--ink-2)}
+.rcp-summary{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;color:var(--ink-3);font-size:.88rem}
+.rcp-chip{background:#FFF1DF;border:1px solid #F4B26A;border-radius:999px;padding:7px 12px;color:#743A08;cursor:pointer;font:inherit}
+.rcp-dialog{box-sizing:border-box;width:min(820px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:22px;border:1px solid var(--rule);border-radius:18px;background:var(--card,#fff);color:var(--ink);box-shadow:0 18px 80px #0003;overflow:auto}
+.rcp-dialog::backdrop{background:rgba(26,20,16,.5)}
+.rcp-dialog[open]:not(:modal){position:static;width:100%;margin:12px 0;max-height:none}
+.rcp-dialog-head,.rcp-dialog-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rcp-dialog-head h2{font-size:1.35rem;line-height:1.3;margin:0}
+.rcp-dialog-head{margin-bottom:16px}
+.rcp-search{box-sizing:border-box;width:100%;margin-bottom:16px}
+.rcp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:10px;max-height:48dvh;overflow-y:auto;padding:3px}
+.rcp-option{display:flex;align-items:center;gap:12px;padding:14px;border:1px solid var(--rule);border-radius:12px;cursor:pointer;min-width:0;background:var(--paper,#fffcf8);line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.rcp-option:has(input:checked){border-color:#F4B26A;background:#FFF1DF}
+.rcp-option input{position:static!important;opacity:1!important;pointer-events:auto!important;flex:0 0 auto;width:18px!important;height:18px;padding:0!important;margin:0;min-height:0;accent-color:#BD5E00}
+.rcp-option[hidden],.rcp-picker [hidden]{display:none!important}
+.rcp-option:focus-within{outline:2px solid #BD5E00;outline-offset:1px}
+.rcp-dialog-foot{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
+.rcp-dialog-foot small{color:var(--ink-3);line-height:1.4}
+@media(max-width:480px){.rcp-dialog{padding:16px}.rcp-grid{grid-template-columns:1fr}.rcp-dialog-head h2{font-size:1.15rem}.rcp-dialog-foot{align-items:flex-end}}
