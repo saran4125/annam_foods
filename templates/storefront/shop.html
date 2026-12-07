@@ -18,24 +18,22 @@
   {% endif %}
 </header>
 
-<div class="shelf-bar shop-category-scroll" data-filters data-category-scroll><button class="category-arrow" type="button" data-category-prev aria-label="Previous categories" hidden>←</button>
-  <nav class="tabs shelf-tabs" role="list" aria-label="Shop categories">
-    <a role="listitem" class="tab{% if not category %} on{% endif %}" href="{% url 'storefront:shop' %}{% if query %}?q={{ query|urlencode }}{% endif %}"{% if not category %} aria-current="page"{% endif %}>All</a>
-    {% for c in shelves %}
-      <a role="listitem" class="tab{% if category and category.id == c.id or category.parent_id == c.id %} on{% endif %}" href="{% url 'storefront:shop_category' c.slug %}"{% if category.id == c.id %} aria-current="page"{% endif %}>{{ c.name }} <small>{{ c.item_count }}</small></a>
-    {% endfor %}
-  </nav><button class="category-arrow" type="button" data-category-next aria-label="More categories" hidden>→</button>
-</div>
+{% if category %}<a class="shop-back-link" href="{% url 'storefront:shop' %}">← Shop all products</a>{% endif %}
 
 {% if sub_shelves %}
-<div class="sub-shelves" aria-label="Subcategories">
+<section class="subcategory-section" aria-labelledby="subcategory-heading">
+  <h2 id="subcategory-heading">Browse subcategories</h2>
+  <p>Choose a category to view its products.</p>
+  <div class="subcategory-grid">
   {% for c in sub_shelves %}
-  <a class="sub-shelf" href="{% url 'storefront:shop_category' c.slug %}">
-    {% if c.image %}<img src="{{ c.image.url }}" alt="" width="64" height="64" loading="lazy">{% endif %}
-    <span>{{ c.name }}</span>
-  </a>
+    <a class="subcategory-card" href="{% url 'storefront:shop_category' c.slug %}">
+      {% if c.image %}<img class="subcategory-image" src="{{ c.image.url }}" alt="" width="80" height="80" loading="lazy">
+      {% else %}<span class="subcategory-image subcategory-placeholder" aria-hidden="true">{{ c.name|first }}</span>{% endif %}
+      <span class="subcategory-copy"><strong>{{ c.name }}</strong><span class="subcategory-action">View products <span aria-hidden="true">→</span></span></span>
+    </a>
   {% endfor %}
-</div>
+  </div>
+</section>
 {% endif %}
 
 <form class="shop-tools" method="get" action="">
