@@ -13,6 +13,7 @@
   <div class="shelf-row-wrap" data-shelf-wrap>
     <ul class="shelf-row" id="shelf-row" data-shelf-row data-stagger>
       {% for c in shelves %}
+      {% if c.slug != "shop" %}
       <li>
         <a class="shelf-card" href="{% url 'storefront:shop_category' c.slug %}">
           <span class="food-photo">{% if c.image %}<img src="{{ c.image.url }}" alt="" width="400" height="400" loading="lazy">{% endif %}</span>
@@ -20,6 +21,7 @@
           <small>{{ c.item_count }} item{{ c.item_count|pluralize }}</small>
         </a>
       </li>
+      {% endif %}
       {% endfor %}
     </ul>
   </div>
