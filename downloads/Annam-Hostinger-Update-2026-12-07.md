@@ -9,9 +9,9 @@ This document is for updating the Hostinger installation. The Python and PHP sou
 
 - Repository: https://github.com/saran4125/annam_foods
 - PHP branch: `php-rebuild`
-- PHP change commit: `f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a`
+- PHP change commit: `7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15`
 - Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
-- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15
 
 Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
 
@@ -77,7 +77,7 @@ Server-side validation rejects self-links, circular nesting and categories from 
 
 ## 4. Clearer shop category navigation — latest visual update
 
-- Remove the long horizontal category filter strip from both `/shop/` and individual category pages. The main category section on the home page remains available.
+- **Keep the horizontal category filter strip on the main `/shop/` page**, including main-Shop search/pagination. **Hide it only on individual `/shop/<category>/` pages.** This is determined by whether a category is selected, regardless of how the customer opens the page. The homepage category section remains available.
 - Replace the small subcategory pills with a section headed **Browse subcategories**, followed by **Choose a category to view its products.**
 - Each subcategory is a larger clickable card, with an 80px image (or styled initial when no image exists), a bold category name and **View products →**.
 - Cards use a light orange background `#FFF1DF`, orange border `#F4B26A`, rounded corners and a visible keyboard focus outline. The layout uses multiple columns on desktop and reflows on mobile without a horizontal page scroll.
@@ -89,9 +89,11 @@ If the earlier 7 December category/stock update is already installed, this visua
 1. `php-app/views/shop.php` → `annam-private/views/shop.php`
 2. `php-app/public/assets/storefront.css` → `public_html/assets/storefront.css`
 
-Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...f3f7e805fa6897f2fa0f6d1cac3129e05bdc970a
+Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...7c2d87058dc08a0fdab8879c0fdbe7c2257a0c15
 
-After uploading, clear relevant caches. Verify the old filter strip is absent on the Shop and category pages, the cards appear above products, every card opens the correct category, and 360px/390px layouts have no overflow. Confirm ordinary search, price/name sorting and pagination still work.
+If the larger-card design is already installed, this latest correction only updates `php-app/views/shop.php` → `annam-private/views/shop.php`; the existing CSS can remain.
+
+After uploading, clear relevant caches. Verify the filter strip is visible on the main Shop page, clicking a filter opens the selected category without that strip, the larger subcategory cards remain above products, every card opens the correct category, and 360px/390px layouts have no overflow. Confirm ordinary search, price/name sorting and pagination still work.
 
 ## Files to update on Hostinger
 
