@@ -15,7 +15,7 @@ $children=$category?$publicCatalog->children((int)$category['id']):[];
 <?php if($category):?><a class="shop-back-link" href="/shop/">← Shop all products</a><?php endif;?>
 <?php if($children):?>
 <section class="subcategory-section" aria-labelledby="subcategory-heading">
-<h2 id="subcategory-heading">Browse subcategories</h2><p>Choose a category to view its products.</p>
+<h2 id="subcategory-heading">Related items</h2><p>Explore more from our kitchen.</p>
 <div class="subcategory-grid"><?php foreach($children as $child):?>
 <a class="subcategory-card" href="/shop/<?= e($child['slug']) ?>/">
 <?php if($child['image']):?><img class="subcategory-image" src="<?= e(image_url($child['image'])) ?>" alt="" width="80" height="80" loading="lazy"><?php else:?><span class="subcategory-image subcategory-placeholder" aria-hidden="true"><?= e(mb_substr($child['name'],0,1)) ?></span><?php endif;?>
