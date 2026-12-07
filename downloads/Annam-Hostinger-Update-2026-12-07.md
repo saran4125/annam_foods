@@ -9,9 +9,9 @@ This document is for updating the Hostinger installation. The Python and PHP sou
 
 - Repository: https://github.com/saran4125/annam_foods
 - PHP branch: `php-rebuild`
-- PHP change commit: `9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d`
+- PHP change commit: `33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9`
 - Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
-- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9
 
 Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
 
@@ -89,7 +89,7 @@ If the earlier 7 December category/stock update is already installed, this visua
 1. `php-app/views/shop.php` → `annam-private/views/shop.php`
 2. `php-app/public/assets/storefront.css` → `public_html/assets/storefront.css`
 
-Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...9c96f1dd09eb5fb587eacb03254f4b8a4a9a4e5d
+Review just the visual follow-up here: https://github.com/saran4125/annam_foods/compare/75bb9c65cc17260192395e8ebd86980ca82363f0...33a8fa8cb7bfd5ea92a385780f26e05796fdb1d9
 
 The earlier filter-only correction changed only the Shop template. For the latest selector changes, upload all four files listed in section 5 below.
 
@@ -106,7 +106,7 @@ The admin edit form no longer displays a long list of switches. It shows:
 - A searchable popup with ordinary checkboxes in a compact grid.
 - **Done** to return to the edit form; **Save category** applies the selection to the database.
 
-Search preserves all selections. Reopening the popup preserves changes made in the form. Removing a chip unticks its category. Escape/Close closes the popup without saving the main form. The existing server-side validation, store scoping, saved category links and main-Shop-only filter rule remain unchanged. No schema or data migration is required.
+New-category forms start with no categories selected; existing-category forms recall their saved selections. Search preserves all selections. Reopening the popup preserves changes made in the form. Removing a chip unticks its category. Escape/Close closes the popup without saving the main form. The existing server-side validation, store scoping, saved category links and main-Shop-only filter rule remain unchanged. No schema or data migration is required.
 
 If all earlier changes in this document are already installed, upload these four files for the latest selector/heading update:
 
