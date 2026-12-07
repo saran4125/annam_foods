@@ -1,0 +1,128 @@
+# Annam Foods — Hostinger PHP update handoff
+
+Date: 7 December 2026
+Recipient: Developer maintaining the PHP test site already hosted on Hostinger
+
+This document is for updating the Hostinger installation. The Python and PHP source branches have been updated separately; publishing those branches does not update Hostinger automatically.
+
+## Source to use
+
+- Repository: https://github.com/saran4125/annam_foods
+- PHP branch: `php-rebuild`
+- PHP change commit: `75bb9c65cc17260192395e8ebd86980ca82363f0`
+- Previous supplied PHP ZIP source: `f3160a4bfc72eb56c25c0197d04100d582fa73bc`
+- Review the exact changes: https://github.com/saran4125/annam_foods/compare/f3160a4bfc72eb56c25c0197d04100d582fa73bc...75bb9c65cc17260192395e8ebd86980ca82363f0
+
+Use the PHP code from that commit. Review and merge any Hostinger-specific edits before replacing files. No database schema migration is required for this update: the code uses the existing category `parent_id` and product `display_positions` fields from the supplied ZIP.
+
+## 1. Independent product order inside each category
+
+### Problem fixed
+
+Vathal & Vadagams and other custom categories were using the shared Shop positions, and custom-category listings could read a different ordering field from the edit form. Moving another shop product could change the category's apparent order.
+
+### New behaviour
+
+- Open Categories, select a category, edit a product, and set Display order to a positive position such as 2.
+- The product is inserted at that position within that category. Other products in the category shift accordingly.
+- Reopening the category or edit form uses the same saved category position.
+- Positions are independent between custom categories, Breakfast, Lunch, Dinner and the overall Shop list.
+- A product assigned to multiple custom categories can have a different position in each.
+- Category default sorting uses the saved position before pagination. Explicit customer price/name sorts still work.
+- Saving unrelated product fields with an unchanged position does not move the product. Hidden/out-of-stock members retain their place in the saved category sequence.
+
+Implementation: custom positions use keys such as `category:123` in the existing `display_positions` map. Moves preserve other category keys and the existing meal/Shop positions. Existing unpositioned categories use a deterministic fallback; they do not require destructive data conversion. Moves made through the product-save service are transactional and use the existing store lock.
+
+## 2. Clear Out of stock badge
+
+The public badge now uses:
+
+| Property | Value |
+| --- | --- |
+| Text | Out of stock |
+| Text colour | Dark red `#B91C1C` |
+| Background | Light red `#FEE2E2` |
+| Border | `1px solid #FCA5A5` |
+| Font | Bold, weight 700, 14px |
+| Padding | 6px vertically, 12px horizontally |
+
+This is a presentation change for stock badges on product/meal cards and product details. It does not change inventory values or enable purchasing unavailable products. Other closed-meal status labels retain their own styling.
+
+## 3. Subcategories that also remain visible separately
+
+### Customer behaviour
+
+Existing categories can appear inside another category as subcategories without duplicating the categories or products.
+
+Example: choose an existing category as a subcategory of Pakshanams. When the customer opens Pakshanams:
+
+1. Its subcategory links appear above the products.
+2. The product list includes eligible products directly in Pakshanams and in its active descendant categories.
+3. A product appearing through more than one membership is listed once.
+4. Clicking the subcategory opens its original category URL and its products.
+5. That subcategory also stays visible independently in the main category section, provided it is visible and contains eligible shop products.
+
+A category without subcategories retains its normal product listing. Subcategory navigation can scroll on small screens. Pantry product totals count unique products instead of summing overlapping parent/child shelf totals.
+
+### Admin workflow
+
+1. Open Categories and edit the category that should contain subcategories.
+2. Use the new Subcategories search field to find existing categories.
+3. Select the desired categories and save.
+4. Reopen the form to confirm the selections are saved.
+
+The existing category tree has **one nesting parent per category**. Selecting a category under a different parent moves its nesting link; it does not move its products or remove its standalone category page. Deselecting a child removes the nesting link without deleting the category or its products. Subcategory cards follow the existing category Display order.
+
+Server-side validation rejects self-links, circular nesting and categories from another store. Existing visibility, stock, delivery and Order separately rules continue to apply. Nesting a category does not bypass checkout restrictions.
+
+## Files to update on Hostinger
+
+Source directory mapping in the supplied hosting package:
+
+| Repository file | Hostinger destination |
+| --- | --- |
+| `php-app/src/CategoryTree.php` **(new)** | `annam-private/src/CategoryTree.php` |
+| `php-app/src/DisplayOrder.php` | `annam-private/src/DisplayOrder.php` |
+| `php-app/src/Resources.php` | `annam-private/src/Resources.php` |
+| `php-app/src/ParityRoutes.php` | `annam-private/src/ParityRoutes.php` |
+| `php-app/src/PublicCatalog.php` | `annam-private/src/PublicCatalog.php` |
+| `php-app/src/Store.php` | `annam-private/src/Store.php` |
+| `php-app/views/resource-edit.php` | `annam-private/views/resource-edit.php` |
+| `php-app/views/shop.php` | `annam-private/views/shop.php` |
+| `php-app/public/assets/storefront.css` | `public_html/assets/storefront.css` |
+| `php-app/public/assets/owner.css` | `public_html/assets/owner.css` |
+
+`php-app/tests/run.php` also has updated regression coverage; use it in a disposable test database, not against the hosted site's business database. The new CategoryTree class is loaded by the existing autoloader; no extra Composer package is required.
+
+## Safe update steps
+
+1. Back up the current database, private settings and uploaded media. Keep a copy of the files being replaced for rollback.
+2. Compare the installed code with the PHP commit above. Merge any changes your team has already made on Hostinger.
+3. Upload the listed application files together, including the new `CategoryTree.php`, and the two CSS files.
+4. Keep `annam-private` outside `public_html`. Preserve `storage`, the current database, `installation.json`, `.env`, setup keys and media. Do not replace them with starter files or run `--new-store`.
+5. Clear any relevant Hostinger/CDN cache and refresh the browser. Existing asset-version helpers change the CSS URLs when these files change. If PHP opcode caching retains old code, refresh it through the hosting controls.
+6. Run the acceptance checks below on the Hostinger test site before using the changes on a production store.
+
+## Acceptance checks
+
+- Vathal & Vadagams: move a product to 2, save, reload, and reopen its edit form; it remains at 2.
+- Reorder a Podi product and an overall Shop product; the saved Vathal & Vadagams order remains unchanged.
+- Move a product shared between two categories in only one category; verify the other category's sequence remains unchanged.
+- Check first, middle and last positions, multi-page categories and customer price/name sorting.
+- Edit only a product name/price or stock flag; confirm its existing category position remains stable.
+- Select two existing subcategories under a parent; reopen admin and verify the saved selections and search.
+- Open the parent publicly; subcategory links appear above direct plus descendant products, without duplicates.
+- Open each subcategory independently and verify it still appears in the main category section when eligible.
+- Remove a subcategory association; the category, products and standalone URL remain intact.
+- Reject self-links, a cycle such as A → B → A, and a category from another store.
+- Check the bold red Out of stock badge on meal cards, shop cards and product details. Unavailable products must remain unpurchasable.
+- Check desktop, 390px and 360px mobile widths: no page overflow, clipped labels or overlapping price/badge.
+- Confirm existing orders, invoices, customer details, delivery fees and Order separately restrictions are unchanged.
+
+## Verification of the source changes
+
+- Python source: full PostgreSQL suite passed, 777 tests.
+- PHP branch: full PostgreSQL project suite passed, 546 tests.
+- Native PHP behavioural suite passed on PostgreSQL and SQLite, 118 tests on each backend, including new category ordering/nesting checks. Fixture records were rolled back.
+
+These source checks do not certify your Hostinger installation until the updated files are uploaded and the site-specific acceptance checks pass.
