@@ -6,6 +6,12 @@ $children=$category?$publicCatalog->children((int)$category['id']):[];
 ?>
 <section class="wrap php-shop-page">
 <header class="shop-head"><div class="page-intro"><p class="section-kicker"><?= $category?'Shop · shipped to your door':'Made in our kitchen · shipped to your door' ?></p><h1><?= e($category['name']??($query?'Results for “'.$query.'”':'Shop everything')) ?></h1><p><?= e(($category['description']??'')?:'Podis, pakshanams, sweets, pickles and more, made in small batches and packed fresh.') ?></p></div><?php if($category['image']??''):?><div class="shop-head-art" aria-hidden="true"><img src="<?= e(image_url($category['image'])) ?>" alt="" width="320" height="320"></div><?php endif;?></header>
+
+<?php if(!$category):?>
+<div class="shelf-bar shop-category-scroll" data-category-scroll><button type="button" class="category-arrow" data-category-prev aria-label="Previous categories" hidden>←</button><nav class="tabs shelf-tabs tabs-scroll" role="list" aria-label="Shop categories"><a role="listitem" class="tab <?= !$category?'on':'' ?>" href="/shop/<?= $query?'?'.e(http_build_query(['q'=>$query])):'' ?>" <?= !$category?'aria-current="page"':'' ?>>All</a><?php foreach($shelves as $cat):$selected=($category['id']??null)===$cat['id']||($category['parent_id']??null)===$cat['id'];?><a role="listitem" class="tab <?= $selected?'on':'' ?>" href="/shop/<?= e($cat['slug']) ?>/" <?= ($category['id']??null)===$cat['id']?'aria-current="page"':'' ?>><?= e($cat['name']) ?> <small><?= e($cat['item_count']) ?></small></a><?php endforeach;?></nav><button type="button" class="category-arrow" data-category-next aria-label="More categories" hidden>→</button></div>
+<script src="<?= e(asset_url('category-scroll.js')) ?>" defer></script>
+<?php endif;?>
+
 <?php if($category):?><a class="shop-back-link" href="/shop/">← Shop all products</a><?php endif;?>
 <?php if($children):?>
 <section class="subcategory-section" aria-labelledby="subcategory-heading">
