@@ -1,8 +1,8 @@
-# Annam Foods PHP — Hostinger test-site fixes
+# Annam Foods — PHP Hostinger fixes and Python/PHP subcategories
 
-Date: 6 December 2026
-Audience: Developer maintaining the PHP ZIP already installed on Hostinger
-Scope: Two requested fixes. This document is a handoff specification; it does not apply code or deploy changes.
+Updated: 7 December 2026
+Audience: Developers maintaining the PHP Hostinger test site and the Python website
+Scope: Two PHP fixes and a new subcategory requirement for both Python and PHP. This document is a handoff specification; it does not apply code or deploy changes.
 
 ## 1. Product display order must be independent within each category
 
@@ -107,6 +107,59 @@ Do not apply reduced opacity to the badge or a parent containing it. Keep the wo
 - Confirm tracked quantity 0 still shows Out of stock, and restoring available quantity shows the correct purchase action under existing availability rules.
 - Check desktop and mobile widths (including 360px and 390px): no badge clipping, overlap with price, or broken card alignment.
 
+## 3. Show existing categories as subcategories — both Python and PHP
+
+### Required customer behaviour
+
+An existing category can be displayed inside another category as a subcategory, while continuing to appear separately in the main category section. Reuse the same category and products; do not create copies.
+
+Example: assign existing categories A and B inside Pakshanams. Opening Pakshanams must show:
+
+1. The Pakshanams heading and a clearly labelled subcategory row at the top, using the assigned categories' existing names, images and links.
+2. Below that row, all eligible products belonging directly to Pakshanams or its assigned subcategories, with each product appearing once.
+3. Clicking A opens A's own category page and products using its existing URL.
+4. A and B remain separately visible and clickable in the homepage/main category section, subject to their normal visibility settings. Being a subcategory must not automatically hide them there.
+
+If no subcategories are assigned, preserve the existing category/product layout without an empty subcategory section. On mobile, use a wrapping row or accessible horizontal scrolling without page overflow or clipped labels.
+
+### Required admin behaviour
+
+- In category create/edit, provide a searchable selector labelled **Subcategories** to choose existing categories from the same store. Show current selections when reopening the form.
+- Allow adding or removing these associations without moving products, deleting categories or changing their existing URLs.
+- Allow setting the displayed order of the selected subcategory cards. Keep this separate from product display positions and the main category display order.
+- Prevent selecting the category itself, duplicate associations, cross-store categories, and direct or indirect circular associations.
+- Category nesting must not silently modify visibility, stock, meal assignments, pricing, quantity counters, delivery rules or the Order separately setting.
+
+### Implementation guidance for both codebases
+
+- First inspect and reuse existing category hierarchy/membership services where suitable. Both versions have category-family logic; avoid creating conflicting hierarchy definitions.
+- Existing hierarchy filters can exclude categories with a parent from main shelves. Adjust the presentation rule to retain their standalone visibility as requested.
+- Store explicit category associations. If the existing single-parent model is reused, ensure it supports the agreed behaviour; do not duplicate a category record just to show it in two places.
+- Resolve product membership consistently for category listings, counts, search, sorting and pagination. For a nested hierarchy, traverse descendants safely with cycle protection and deduplicate products by ID before pagination/counting.
+- Preserve category-specific product positions from section 1: listing a category inside another must not overwrite either category's positions. The combined parent list needs a stable, deterministic order, without reshuffling child-category order on save.
+- Keep existing active/visibility rules and public product eligibility. Do not expose hidden categories or unpublished products through the new links or parent aggregation. Sold-out products should continue to follow the existing visibility policy and use the badge in section 2.
+- Preserve the existing Order separately business rule. Merely displaying a category inside a parent is not permission to combine products that checkout currently requires to be ordered separately.
+- Apply tenant/store validation on reads and writes. Include a versioned migration only if required; support the database backend installed on each site and preserve all existing records.
+- Use the same behaviour and comparable responsive UI in Python and PHP. Verify both implementations separately; completion of one does not mean the other is complete.
+
+### Suggested places to inspect
+
+Python: `apps/catalog/models.py`, `apps/catalog/library.py`, `apps/catalog/services.py`, owner category forms/views, and storefront category/home templates.
+
+PHP: `php-app/src/Catalog.php`, `PublicCatalog.php`, `Store.php`, `Resources.php`, `ParityRoutes.php`, `Application.php`, and category edit/storefront templates. In the hosting installation these map to `annam-private/src`, `annam-private/views` and `public_html/assets` as described above.
+
+### Acceptance checks — run on Python and PHP
+
+- Assign two existing categories to Pakshanams, save and reopen admin; selections and card order persist.
+- Open Pakshanams: subcategory cards are above the combined product list, and direct plus subcategory products are included without duplicates.
+- Click a child card: its original URL opens its own products. Confirm the same child remains in the main category section.
+- A product assigned to multiple included categories appears only once; item counts and multi-page listings remain correct.
+- Reorder products within a child category and confirm independent category positions still behave correctly.
+- Remove a subcategory association: its products stop being included through that association, but the category, its products and standalone page remain intact. Products directly assigned to the parent remain.
+- Verify hidden categories, unpublished products, sold-out badges, existing search/sort, and checkout Order separately rules.
+- Reject self-links, duplicate links, cyclic links and categories from another store server-side.
+- Verify desktop and mobile (360px and 390px) alignment, keyboard-accessible links, and no horizontal page overflow.
+
 ## Hostinger update and handover
 
 1. Back up the current database, private configuration and uploaded media.
@@ -117,4 +170,4 @@ Do not apply reduced opacity to the badge or a parent containing it. Keep the wo
 6. Update the asset version/cache key and clear relevant hosting/CDN/browser caches, then verify the installed site using the acceptance checks above.
 7. Return the changed-file list, test results, migration instructions if any, and an updated password-free ZIP for future installations. Include no production credentials or private setup keys in that ZIP.
 
-Completion means both the saved category order and the visible customer order remain consistent after reload, and the red stock badge is readable on desktop and mobile.
+Completion means the PHP ordering and stock-badge fixes pass their checks, and both Python and PHP support the subcategory behaviour above. This document contains requirements only; no website changes have been applied by updating it.
