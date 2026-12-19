@@ -1,0 +1,1 @@
+{% load storefront_extras %}<small class="item-offer"><strong>{{ offer.name }} · {% if offer.percentage %}{{ offer.value|money }}% off{% else %}₹{{ offer.value|money }} off each{% endif %}</strong><br>Valid {{ offer.starts_on|date:"j M Y" }} to {{ offer.ends_on|date:"j M Y" }}</small>

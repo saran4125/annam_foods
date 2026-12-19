@@ -191,3 +191,29 @@ def test_old_platform_host_has_no_login_but_keeps_verified_callback_routes(clien
                        HTTP_HOST='admin.localhost').status_code == 403
     assert client.post('/platform/webhooks/rival/whatsapp/n8n/', {}, content_type='application/json',
                        HTTP_HOST='admin.localhost').status_code == 404
+
+
+def test_owner_can_manage_website_discounts_for_multiple_local_categories(signed_in, kitchens):
+    from apps.catalog.models import MenuCategory, MenuItem, WebsiteOffer
+
+    with tenant_context(kitchens[0]):
+        first = MenuCategory.objects.create(name="Pickles")
+        second = MenuCategory.objects.create(name="Sweets")
+    with tenant_context(kitchens[1]):
+        foreign = MenuItem.objects.create(name="Foreign product", price=100)
+
+    path = "/manage/offers/new/"
+    data = {"name": "Pantry sale", "kind": "percent", "value": "15", "active": "on",
+            "starts_on": "2026-12-01", "ends_on": "2026-12-10",
+            "categories": [first.pk, second.pk]}
+    page = signed_in.get(path, HTTP_HOST=HOST)
+    assert page.status_code == 200 and b"Foreign product" not in page.content
+    for invalid in ({"products": [foreign.pk]}, {"value": "110"}, {"ends_on": "2026-11-30"},
+                    {"categories": []}):
+        response = signed_in.post(path, {**data, **invalid}, HTTP_HOST=HOST)
+        assert response.status_code == 200
+    response = signed_in.post(path, data, HTTP_HOST=HOST)
+    assert response.status_code == 302 and response["Location"] == "/manage/offers/"
+    with tenant_context(kitchens[0]):
+        offer = WebsiteOffer.objects.get()
+        assert set(offer.categories.values_list("pk", flat=True)) == {first.pk, second.pk}

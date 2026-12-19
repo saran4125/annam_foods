@@ -36,10 +36,15 @@ class CartLine:
     unit_price: Decimal
     slot_key: str = ""
     line_key: str = ""
+    offer: dict | None = None
 
     @property
     def line_total(self) -> Decimal:
-        return self.unit_price * self.quantity
+        return self.unit_price * self.quantity - self.savings
+
+    @property
+    def savings(self) -> Decimal:
+        return self.offer["unit_savings"] * self.quantity if self.offer else Decimal("0")
 
 
 def _tenant_key(request) -> str:
@@ -274,6 +279,8 @@ class Cart:
             return []
         from apps.orders.services import price_combined_lines, price_courier_lines, OrderError
         from apps.catalog.models import MenuItem
+        from apps.catalog.offers import WebsiteOffers
+        offers = WebsiteOffers()
         priced = []
         dropped = []
         for key, qty in list(self.items.items()):
@@ -285,7 +292,9 @@ class Cart:
                     rows, _ = price_combined_lines([want], delivery_date=self.delivery_date)
                 row = rows[0]
                 item = MenuItem.objects.get(pk=want.item_id)
-                priced.append(CartLine(item,qty,Decimal(row['unit_price']),want.slot_key,key))
+                price = Decimal(row['unit_price'])
+                offer = offers.match(item, price, row['meal_key'])
+                priced.append(CartLine(item, qty, price, want.slot_key, key, offer))
             except (OrderError, MenuItem.DoesNotExist):
                 dropped.append(key)
         for key in dropped:

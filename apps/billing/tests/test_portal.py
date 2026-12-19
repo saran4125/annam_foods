@@ -344,3 +344,36 @@ def test_manual_booking_requires_explicit_delivery_date_in_form_and_service(sign
     with tenant_context(kitchens[0]):
         order=Order.objects.get()
         assert order.delivery_date.isoformat()=='2026-12-15'
+
+
+def test_staff_sets_one_discount_for_the_order_and_issues_a_bill(signed_in, kitchens, item):
+    from apps.billing.presentation import receipt_details
+    from apps.catalog.models import WebsiteOffer
+
+    with tenant_context(kitchens[0]):
+        item.price = Decimal("175")
+        item.save(update_fields=["price"])
+        today = timezone.localdate()
+        offer = WebsiteOffer.objects.create(name="Website offer", kind="percent", value=20,
+                                            starts_on=today, ends_on=today)
+        offer.products.add(item)
+
+    assert signed_in.post("/billing/settings/", _billing_data(), HTTP_HOST=HOST).status_code == 302
+    data = {**booking(kitchens[0], item), "discount": "50"}
+    assert b"Order discount" in signed_in.get("/billing/new/", HTTP_HOST=HOST).content
+    invalid = signed_in.post("/billing/new/", {**data, "discount": "351"}, HTTP_HOST=HOST)
+    assert invalid.status_code == 200 and b"up to the items subtotal" in invalid.content
+    response = signed_in.post("/billing/new/", data, HTTP_HOST=HOST)
+    assert response.status_code == 302
+    with tenant_context(kitchens[0]):
+        order = Order.objects.get()
+        assert (order.subtotal, order.discount, order.total) == (350, 50, 300)
+        assert Decimal(order.items[0]["line_total"]) == 350
+
+    response = signed_in.post(f"/billing/orders/{order.pk}/payment/", {"confirmed": "yes"}, HTTP_HOST=HOST)
+    assert response.status_code == 302
+    with tenant_context(kitchens[0]):
+        invoice = Invoice.objects.get(order=order)
+        assert invoice.total == 300
+        bill = receipt_details(invoice)
+        assert bill["discount"] == 50 and bill["product_lines"][0]["discount_amount"] == 0

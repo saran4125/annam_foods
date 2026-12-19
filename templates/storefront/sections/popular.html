@@ -29,7 +29,7 @@
     <div class="dish-body">
       <h3>{{ e.item.name }}</h3>
       <div class="dish-buy">
-        <span class="price">₹{{ e.price|money }}</span>
+        {% website_offer e.item e.price e.slot.key as offer %}{% if offer %}<div>{% endif %}<span class="price">{% if offer %}<del>₹{{ e.price|money }}</del> ₹{{ offer.price|money }}{% else %}₹{{ e.price|money }}{% endif %}</span>{% if offer %}{% include "storefront/_offer_details.html" %}</div>{% endif %}
         {% if e.sold_out %}<span class="pill pill-shut" data-stock-status>Out of stock</span>
         {% elif ordering_enabled %}
         <a class="btn btn-add" href="{% url 'storefront:menu' %}?slot={{ e.slot.key }}">Choose</a>

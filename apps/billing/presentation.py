@@ -85,6 +85,8 @@ def receipt_details(invoice):
         entry['amount'] = Decimal(str(line['taxable'])) + Decimal(str(line['tax']))
         entry['discount_amount'] = Decimal(str(line.get('discount', '0')))
         discount += entry['discount_amount']
+        if buyer.get('order_discount'):
+            entry['discount_amount'] = Decimal('0')
         lines.append(entry)
     try:
         payment = {PaymentMode.ONLINE: 'Online payment', PaymentMode.MANUAL: 'Manual payment',
@@ -144,7 +146,7 @@ def order_summary_document(order):
            'delivery_date':order.delivery_date.isoformat() if order.delivery_date else '',
            **{key:order.buyer_gst.get(key,'') for key in ('business_name','billing_address','gstin')}}
     lines=[{'description':line['name'],'quantity':line['quantity'],'unit_price':line['unit_price'],
-            'taxable':line['line_total'],'tax':'0','discount':'0','sac':line.get('sac',''),'meal_key':line.get('meal_key',line.get('meal_label',''))} for line in order.items]
+            'taxable':line['line_total'],'tax':'0','discount':line.get('discount_amount','0'),'sac':line.get('sac',''),'meal_key':line.get('meal_key',line.get('meal_label',''))} for line in order.items]
     lines.append({'description':'Delivery fee','quantity':1,'unit_price':str(order.delivery_fee),
                   'taxable':str(order.delivery_fee),'tax':'0','discount':'0','sac':''})
     paid=order.payment_status=='paid';refunded=order.payment_status=='refunded'

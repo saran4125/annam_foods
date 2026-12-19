@@ -78,6 +78,8 @@ def checkout_quote(tenant, cart, details, *, now=None):
         lines, subtotal = price_combined_lines(requested,delivery_date=cart.delivery_date,now=now,check_windows=True)
         from apps.delivery.policies import select_zone
         zone = select_zone(details['pincode'], {line['meal_key'] for line in lines},zone_id=details.get('zone_id'))
+    from apps.catalog.offers import WebsiteOffers
+    subtotal = WebsiteOffers(now.date()).apply(lines)
     if subtotal < zone.min_order:
         raise OrderError(f'This delivery requires an items subtotal of ₹{zone.min_order:.2f}. Add ₹{zone.min_order - subtotal:.2f} more.')
     amounts = checkout_totals(tenant, lines, zone.delivery_fee)
@@ -132,7 +134,8 @@ def place_checkout(request, cart, details, token):
     existing = Order.objects.filter(external_ref=external_ref(data)).first()
     if existing:
         return existing, data['ref'], False
-    quote = checkout_quote(request.tenant, cart, details)
+    now = timezone.localtime()
+    quote = checkout_quote(request.tenant, cart, details, now=now)
     if fingerprint(quote, details) != data['fingerprint']:
         raise OrderError('Your cart, delivery details or prices changed. Review the updated total before placing the order.')
     customer = get_or_create_customer(request.tenant, phone=details['phone'], name=details['name'],
@@ -144,7 +147,7 @@ def place_checkout(request, cart, details, token):
         requested=cart.requested_lines(),
         slot=quote['slot'], delivery_date=quote['delivery_date'], address_snapshot=snapshot,
         channel=Channel.WEB, payment_mode=details.get('payment_method') or PaymentMode.MANUAL,
-        external_ref=external_ref(data), website_checkout=True)
+        external_ref=external_ref(data), website_checkout=True, now=now)
     if order.total != quote['total'] or order.items != quote['lines']:
         raise OrderError('Prices changed while placing your order. Please review again.')
     if order.payment_mode == 'online':

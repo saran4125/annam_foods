@@ -94,6 +94,35 @@ class MenuItem(TenantOwnedModel):
         return self.name
 
 
+class WebsiteOffer(TenantOwnedModel):
+    class Kind(models.TextChoices):
+        PERCENT = "percent", "Percentage off"
+        FIXED = "fixed", "Fixed amount off each item"
+
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=7, choices=Kind.choices)
+    value = models.DecimalField(max_digits=8, decimal_places=2, help_text="Enter a percentage or rupee amount.")
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    active = models.BooleanField(default=True)
+    products = models.ManyToManyField(MenuItem, blank=True, related_name="+")
+    categories = models.ManyToManyField(MenuCategory, blank=True, related_name="+")
+
+    class Meta(TenantOwnedModel.Meta):
+        constraints = [
+            models.CheckConstraint(condition=models.Q(ends_on__gte=models.F("starts_on")), name="offer_dates_in_order"),
+            models.CheckConstraint(
+                condition=models.Q(value__gt=0) & (
+                    models.Q(kind="fixed") | models.Q(kind="percent", value__lte=100)
+                ),
+                name="offer_valid_discount",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
 class ScheduleMode(models.TextChoices):
     DATE = "date", "This specific date"
     WEEKDAY = "weekday", "Every week on this day"

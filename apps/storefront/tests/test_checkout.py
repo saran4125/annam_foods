@@ -354,3 +354,91 @@ def test_shop_minimum_is_still_checked_without_a_pincode(client, kitchen, menu):
     response = review(client, details(pincode=''))
     assert 'checkout_token' not in response.context
     assert b'Add' in response.content and b'50.00 more' in response.content
+
+
+def test_website_offer_is_shown_and_frozen_on_only_eligible_order_lines(client, kitchen, menu):
+    from apps.billing.services import confirm_payment, issue_bill
+    from apps.catalog.models import MenuCategory, WebsiteOffer
+    from django.utils import timezone
+
+    day = timezone.localdate()
+    with tenant_context(kitchen):
+        profile = kitchen.billing_profile
+        profile.legal_name = 'Test Kitchen'
+        profile.address = 'Tamil Nadu'
+        profile.fssai_no = '12345678901234'
+        profile.state = 'Tamil Nadu'
+        profile.state_code = '33'
+        profile.gst_mode = 'regular'
+        profile.gstin = '33ABCDE1234F1Z5'
+        profile.tax_rate = 5
+        profile.prices_include_tax = False
+        profile.delivery_fee_taxable = True
+        profile.save()
+        category = MenuCategory.objects.create(name="Meal specials")
+        menu["item"].category = category
+        menu["item"].save(update_fields=["category"])
+        other = MenuItem.objects.create(name="Full-price meal", price=80)
+        MenuSchedule.objects.create(item=other, slot=menu["slot"], mode="date", on_date=menu["date"])
+        offer = WebsiteOffer.objects.create(name="Meal special", kind="fixed", value=20,
+                                            starts_on=day, ends_on=day)
+        offer.categories.add(category)
+        smaller = WebsiteOffer.objects.create(name="Smaller offer", kind="percent", value=10,
+                                              starts_on=day, ends_on=day)
+        smaller.products.add(menu["item"])
+        expired = WebsiteOffer.objects.create(name="Expired offer", kind="percent", value=50,
+                                              starts_on=day.replace(day=1), ends_on=day.replace(day=6))
+        expired.products.add(menu["item"])
+
+    menu_page = client.get('/menu/?slot=lunch', HTTP_HOST=HOST)
+    assert b"Meal special" in menu_page.content and b"7 Sep 2026" in menu_page.content
+    prepare(client, menu)
+    _add(client, {**menu, "item": other})
+    assert b"Save" in client.get('/cart/', HTTP_HOST=HOST).content
+    page = review(client)
+    assert page.context["quote"]["total"] == 315
+    assert b"Meal special" in page.content and b"40" in page.content
+
+    response = client.post('/checkout/', placedata(page), HTTP_HOST=HOST)
+    assert response.status_code == 302
+    with tenant_context(kitchen):
+        order = Order.objects.get()
+        lines = {line["item_id"]: line for line in order.items}
+        assert lines[menu["item"].pk]["discount_amount"] == "40.00"
+        assert "discount_amount" not in lines[other.pk]
+        assert order.discount == 0 and order.total == 315
+        offer.delete()
+        confirm_payment(order, actor="owner:test")
+        invoice = issue_bill(order)
+        assert invoice.total == 315
+        assert {line["description"]: Decimal(line["discount"]) for line in invoice.lines
+                if "discount" in line} == {"Veg Meals": Decimal(40), "Full-price meal": Decimal(0)}
+    assert b"Meal special" in client.get(response["Location"], HTTP_HOST=HOST).content
+
+
+def test_shop_percentage_offer_is_rechecked_before_placing_an_order(client, kitchen, menu):
+    from apps.catalog.models import WebsiteOffer
+    from django.utils import timezone
+
+    day = timezone.localdate()
+    with tenant_context(kitchen):
+        kitchen.config.features = {'website_ordering': True, 'manual_payments': True, 'snacks_courier': True}
+        kitchen.config.checkout_settings = {'courier_enabled': True, 'courier_fee': '55', 'courier_minimum': '100'}
+        kitchen.config.save()
+        item = MenuItem.objects.create(name="Pantry snack", price=100, fulfilment="courier")
+        offer = WebsiteOffer.objects.create(name="Pantry price", kind="percent", value=25,
+                                            starts_on=day, ends_on=day)
+        offer.products.add(item)
+
+    assert client.post('/cart/add/', {'item_id': item.pk, 'delta': 3, 'kind': 'shop'}, HTTP_HOST=HOST).status_code == 302
+    assert b"25% off" in client.get(f'/item/{item.pk}/', HTTP_HOST=HOST).content
+    page = review(client)
+    assert page.context["quote"]["lines"][0]["discount_amount"] == "75.00"
+
+    with tenant_context(kitchen):
+        offer.active = False
+        offer.save(update_fields=["active"])
+    response = client.post('/checkout/', placedata(page), HTTP_HOST=HOST)
+    assert response.status_code == 200 and response.context["form"].non_field_errors()
+    with tenant_context(kitchen):
+        assert not Order.objects.exists()

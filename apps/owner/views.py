@@ -28,7 +28,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.decorators.cache import never_cache
 
-from apps.catalog.models import MenuCategory, MenuItem, Slot
+from apps.catalog.models import MenuCategory, MenuItem, Slot, WebsiteOffer
 from apps.catalog.services import resolve_menu, category_family_ids, search_shop, category_families, shop_items
 from apps.content.models import Banner, Page
 from apps.delivery.models import DeliveryZone
@@ -98,6 +98,13 @@ RESOURCES = {
                  ("Active", "active", "toggle")],
         order_by=("sort",), icon="clock",
     ),
+    "offers": Resource(
+        "offers", WebsiteOffer, forms.WebsiteOfferForm, "Website discounts", "discount",
+        columns=[("Name", "name", "title"), ("Type", lambda offer: offer.get_kind_display(), "text"),
+                 ("Value", "value", "text"), ("Starts", "starts_on", "text"),
+                 ("Ends", "ends_on", "text"), ("Enabled", "active", "toggle")],
+        search=["name"], order_by=("-starts_on", "-pk"), icon="dish",
+    ),
     "banners": Resource(
         "banners", Banner, forms.BannerForm, "Offer banners", "banner",
         columns=[("", "image", "image-wide"), ("Title", "title", "title"), ("Link", "link", "text"),
@@ -118,7 +125,7 @@ RESOURCES = {
         search=["area_name", "pincode"], order_by=("pincode", "area_name"), icon="pin",
     ),
 }
-TOGGLE_FIELDS = {"dishes": "active", "categories": "active", "meals": "active", "banners": "active",
+TOGGLE_FIELDS = {"dishes": "active", "categories": "active", "meals": "active", "banners": "active", "offers": "active",
                  "pages": "published", "zones": "active"}
 
 

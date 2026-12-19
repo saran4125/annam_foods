@@ -18,6 +18,10 @@ class AreaField(forms.ModelChoiceField):
 
 class ManualOrderForm(forms.Form):
     token = forms.CharField(widget=forms.HiddenInput)
+    discount = forms.DecimalField(
+        label="Order discount (₹)", min_value=0, max_digits=8, decimal_places=2, required=False,
+        help_text="Optional fixed discount on the items subtotal.",
+    )
     channel = forms.ChoiceField(choices=[("manual", "Manual / phone / walk-in"), ("whatsapp", "WhatsApp booking entered by staff")])
     name = forms.CharField(max_length=120, label="Customer name")
     phone = forms.CharField(max_length=20, label="Customer phone")

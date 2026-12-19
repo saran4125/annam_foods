@@ -18,7 +18,7 @@
     {% if p.weight %}<p>{{ p.weight }}</p>{% endif %}
     {% if p.description %}<p>{{ p.description }}</p>{% endif %}
     <div class="dish-buy" data-buy>
-      <span class="price">₹{{ p.price|money }}</span>
+      {% website_offer p p.price as offer %}{% if offer %}<div>{% endif %}<span class="price">{% if offer %}<del>₹{{ p.price|money }}</del> ₹{{ offer.price|money }}{% else %}₹{{ p.price|money }}{% endif %}</span>{% if offer %}{% include "storefront/_offer_details.html" %}</div>{% endif %}
       {% if p.stock_sold_out %}<span class="pill pill-shut" data-stock-status>Out of stock</span>
       {% elif ordering_enabled and tenant.can_take_orders %}
         {% with qty=cart_quantities|dictkey:p.id %}

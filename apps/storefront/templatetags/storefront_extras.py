@@ -136,3 +136,13 @@ def closing_photos(context):
         if url or canvas:
             slots.append({'key': key, 'number': index + 1, 'position': position, 'url': url})
     return slots
+
+
+@register.simple_tag(takes_context=True)
+def website_offer(context, item, price, meal_key=""):
+    from apps.catalog.offers import WebsiteOffers
+
+    request = context["request"]
+    if not hasattr(request, "_website_offers"):
+        request._website_offers = WebsiteOffers()
+    return request._website_offers.match(item, price, meal_key)

@@ -40,6 +40,7 @@
             <strong>{{ line.item.name }}</strong><small>{{ line.slot_key|title }}</small>
           </div>
           {% if cart.is_courier %}<a class="line-name-link" href="{% url 'storefront:item' line.item.id %}">View item</a> · {% endif %}<span class="line-unit">₹{{ line.unit_price|money }} each</span>
+          {% if line.offer %}<br>{% include "storefront/_offer_details.html" with offer=line.offer %}<br><small>Save ₹{{ line.savings|money }}</small>{% endif %}
         </div>
         {% if ordering_enabled %}<form method="post" action="{% url 'storefront:cart_add' %}" class="qty-form" data-cart-form data-swap="main" data-name="{{ line.item.name }}">
           {% csrf_token %}

@@ -73,7 +73,7 @@
       <h3>{{ e.item.name }}</h3>
       {% if e.item.description %}<p>{{ e.item.description }}</p>{% endif %}
       <div class="dish-buy" data-buy>
-        <span class="price">₹{{ e.price|money }}</span>
+        {% website_offer e.item e.price e.slot.key as offer %}{% if offer %}<div>{% endif %}<span class="price">{% if offer %}<del>₹{{ e.price|money }}</del> ₹{{ offer.price|money }}{% else %}₹{{ e.price|money }}{% endif %}</span>{% if offer %}{% include "storefront/_offer_details.html" %}</div>{% endif %}
         {% if e.sold_out %}<span class="pill pill-shut" data-stock-status>Out of stock</span>
         {% elif ordering_enabled and slot_open and tenant.can_take_orders %}
           {% with qty=cart_quantities|dictkey:e.item.id %}

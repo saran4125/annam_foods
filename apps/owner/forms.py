@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.text import capfirst, slugify
 
-from apps.catalog.models import MenuCategory, MenuItem, MenuSchedule, ScheduleMode, Slot
+from apps.catalog.models import MenuCategory, MenuItem, MenuSchedule, ScheduleMode, Slot, WebsiteOffer
 from apps.content.models import Banner, Page
 from apps.content.services import safe_link
 from apps.delivery.models import DeliveryZone
@@ -271,6 +271,40 @@ class SlotForm(StyledForm):
                    for f in ("order_opens_at", "order_cutoff", "delivery_from", "delivery_to")}
         help_texts = {"key": "Lowercase, no spaces, e.g. breakfast.",
                       "order_cutoff": "India time on the delivery date. Opening time and days before delivery control advance orders."}
+
+
+class WebsiteOfferForm(StyledForm):
+    products = forms.ModelMultipleChoiceField(
+        queryset=MenuItem.all_tenants.none(), required=False,
+        help_text="Select the individual dishes or products to include.",
+    )
+    categories = forms.ModelMultipleChoiceField(
+        queryset=MenuCategory.all_tenants.none(), required=False,
+        help_text="Select one or more categories to include their eligible products.",
+    )
+
+    class Meta(BaseMeta):
+        model = WebsiteOffer
+        fields = ["name", "kind", "value", "starts_on", "ends_on", "products", "categories", "active"]
+        widgets = {
+            "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "ends_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["products"].queryset = MenuItem.objects.order_by("name", "pk")
+        self.fields["categories"].queryset = MenuCategory.objects.order_by("name", "pk")
+
+    def clean(self):
+        data = super().clean()
+        if not data.get("products") and not data.get("categories"):
+            raise ValidationError("Choose at least one product or category.")
+        return data
+
+    @transaction.atomic
+    def save(self, commit=True):
+        return super().save(commit=commit)
 
 
 class BannerForm(StyledForm):

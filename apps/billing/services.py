@@ -5,11 +5,12 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.catalog.models import MenuItem
-from apps.orders.models import Order, PaymentStatus
+from apps.orders.models import Channel, Order, PaymentStatus
 from apps.tenancy.context import tenant_context
 from apps.tenancy.models import BillingProfile, Tenant
 
 from .models import Invoice, InvoiceKind, InvoiceSequence, InvoiceSeries
+from .pricing import allocate_order_discount, checkout_totals
 
 CENT = Decimal("0.01")
 RUPEE = Decimal("1")
@@ -174,7 +175,7 @@ def issue_bill(order, *, gst_details=None, force=False, allow_unpaid=False):
             buyer_data.update(gst_details)
         elif order.buyer_gst:
             buyer_data.update(order.buyer_gst)
-        elif order.pricing:
+        elif order.pricing and order.channel == Channel.WEB:
             # Guest checkout is B2C. An unverified phone number must never
             # import an existing customer's private GST/business identity.
             buyer_data.update({"gstin": "", "business_name": "", "billing_address": ""})
@@ -182,23 +183,18 @@ def issue_bill(order, *, gst_details=None, force=False, allow_unpaid=False):
             buyer_data.update({"gstin": order.customer.gstin, "business_name": order.customer.business_name,
                                "billing_address": order.customer.billing_address})
 
+        if order.pricing and order.discount and order.channel != Channel.WEB:
+            buyer_data["order_discount"] = str(order.discount)
+
         source_items = {item.pk: item for item in MenuItem.objects.filter(
             pk__in=[line.get("item_id") for line in order.items if line.get("item_id")]
         )}
         snapshots = []
         taxable_total = cgst_total = sgst_total = igst_total = Decimal("0")
-        remaining_discount = Decimal(order.discount)
-        item_total = sum((Decimal(str(line["line_total"])) for line in order.items), Decimal("0"))
-        if remaining_discount < 0 or remaining_discount > item_total:
-            raise ValueError("The order discount is invalid.")
-        for index, line in enumerate(order.items):
+        for line, order_discount in zip(order.items, allocate_order_discount(order.items, order.discount)):
             quantity = int(line["quantity"])
-            gross = Decimal(str(line["line_total"])).quantize(CENT)
-            discount = (remaining_discount if index == len(order.items) - 1 else
-                        (Decimal(order.discount) * gross / item_total).quantize(CENT, rounding=ROUND_HALF_UP) if item_total else Decimal("0"))
-            discount = min(discount, remaining_discount, gross)
-            remaining_discount -= discount
-            gross -= discount
+            gross = Decimal(str(line["line_total"])).quantize(CENT) - order_discount
+            discount = order_discount + Decimal(line.get("discount_amount", "0"))
             item = source_items.get(line.get("item_id"))
             rate = Decimal(line["tax_rate"]) if order.pricing and "tax_rate" in line else ((item.tax_rate if item and item.tax_rate is not None else profile.tax_rate) if kind == InvoiceKind.TAX_INVOICE else Decimal("0"))
             price_base = gross / (Decimal("1") + rate / 100) if profile.prices_include_tax and rate else gross
@@ -412,9 +408,9 @@ def issue_cod_invoice(order, *, actor):
 
 @transaction.atomic
 def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
-                       token, actor, address="", zone=None, delivery_date=None, fulfilment_method="", city="", state="Tamil Nadu", country="India", postal_code=""):
+                       token, actor, address="", zone=None, delivery_date=None, fulfilment_method="", city="", state="Tamil Nadu", country="India", postal_code="", discount=None):
     """Capture a phone/counter/chat booking with live prices and a retry-safe key."""
-    from apps.orders.models import Channel, OrderSource, OrderEvent, PaymentMode
+    from apps.orders.models import OrderSource, OrderEvent, PaymentMode
     from apps.orders.services import generate_order_number, get_or_create_customer
     from apps.tenancy.context import get_current_tenant
     if get_current_tenant() != tenant:
@@ -510,7 +506,16 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
             raise ValueError(f"This delivery area requires a minimum order of ₹{zone.min_order}.")
         fee = zone.delivery_fee
         snapshot = {"line1": address, "area": zone.area_name, "pincode": zone.pincode, "zone_id": zone.pk, "city": city, "state": state or "Tamil Nadu", "country": country or "India"}
+    discount = Decimal("0") if discount is None else discount
+    if (not isinstance(discount, Decimal) or not discount.is_finite()
+            or not 0 <= discount <= min(subtotal, Decimal("999999.99"))
+            or discount != discount.quantize(CENT)):
+        raise ValueError("Enter an order discount in rupees up to the items subtotal, with at most two decimal places.")
+    pricing = {}
     total = subtotal + fee
+    if discount:
+        quote = checkout_totals(tenant, lines, fee, order_discount=discount)
+        total, pricing = quote["total"], quote["pricing"]
     if total <= 0 or total >= Decimal("100000000"):
         raise ValueError("Order total must be positive and below ₹10 crore.")
     snapshot.update(recipient_name=name, phone=phone)
@@ -521,7 +526,8 @@ def create_staff_order(tenant, *, name, phone, channel, payment_mode, requested,
                 order = Order.objects.create(customer=customer, order_no=generate_order_number(tenant),
                     channel=channel, source=OrderSource.OWNER if channel == Channel.MANUAL else OrderSource.WA_CHAT,
                     fulfilment="courier" if fulfilment_method=="courier" else "scheduled", payment_mode=payment_mode, payment_status=PaymentStatus.COD_PENDING if payment_mode == PaymentMode.COD else PaymentStatus.PENDING,
-                    items=lines, address=snapshot, delivery_date=delivery_date, subtotal=subtotal, delivery_fee=fee, total=total,
+                    items=lines, address=snapshot, delivery_date=delivery_date, subtotal=subtotal, delivery_fee=fee,
+                    discount=discount, total=total, pricing=pricing,
                     external_ref=external_ref)
             break
         except IntegrityError:

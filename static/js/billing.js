@@ -8,6 +8,7 @@
   const form = document.getElementById('booking-form');
   const zone = document.getElementById('id_zone');
   const postal = form.elements.postal_code;
+  const discountInput = form.elements.discount;
   function syncArea() {
     const area = areas.find(a => String(a.id) === zone.value);
     form.elements.fulfilment_method.value = area ? 'local' : zone.value;
@@ -46,7 +47,11 @@
     const delivery=area?cents(area.fee):0;
     document.getElementById('summary-subtotal').textContent=money(subtotal/100);
     document.getElementById('summary-delivery').textContent=zone.value==='courier'?'After dispatch':zone.value?money(delivery/100):'Select area';
-    document.getElementById('summary-total').textContent=money((subtotal+delivery)/100);
+    const discount = cents(discountInput.value);
+    const validDiscount = discount >= 0 && discount <= subtotal;
+    discountInput.setCustomValidity(validDiscount ? '' : 'Discount cannot exceed the items subtotal.');
+    document.getElementById('summary-discount').textContent=money(discount ? -discount/100 : 0);
+    document.getElementById('summary-total').textContent=validDiscount ? money((subtotal+delivery-discount)/100) : '—';
     let warning = !zone.value ? 'Select a delivery area or collection / takeaway.' : '';
     if(area && subtotal<cents(area.minimum)) warning=`Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.`;
     if(area?.slot_keys?.length && [...mealKeys].some(key=>!area.slot_keys.includes(key))) warning='This delivery area does not serve every selected meal. Choose another area or change the items.';
@@ -127,6 +132,7 @@
     const row=lines.lastElementChild;setupRow(row);row.querySelector('details').open=true;
   });
   document.addEventListener('click',event=>{document.querySelectorAll('.b-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false;});});
+  discountInput.addEventListener('input',updateSummary);
   zone.addEventListener('change',syncArea);
   syncArea();
 })();

@@ -252,6 +252,9 @@ def create_order(tenant, *, customer: Customer, requested, slot: Slot | None = N
         except OrderError as exc:
             raise NotServiceable(str(exc)) from exc
     snapshot = {**snapshot, 'courier_deferred': bool(getattr(zone,'deferred',False))}
+    if website_checkout:
+        from apps.catalog.offers import WebsiteOffers
+        subtotal = WebsiteOffers(timezone.localdate(now)).apply(lines)
     if subtotal < zone.min_order:
         raise BelowMinimum(zone.min_order - subtotal, zone.min_order)
     snapshot = {**snapshot, "area": zone.area_name}
