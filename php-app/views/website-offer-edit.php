@@ -3,25 +3,41 @@ $title=$id?'Edit website discount':'New website discount';
 $field=fn(string $key)=>is_string($offer[$key]??null)?$offer[$key]:'';
 ?>
 <link rel="stylesheet" href="<?= e(asset_url('related-category-picker.css')) ?>">
-<a class="o-crumb" href="/manage/offers/">← Website discounts</a>
-<form method="post" class="o-form o-card offer-form">
+<link rel="stylesheet" href="<?= e(asset_url('website-discount.css')) ?>">
+<a class="o-crumb offer-back" href="/manage/offers/">← Website discounts</a>
+<form method="post" class="o-card offer-form">
   <?= csrf() ?>
   <?php if($error): ?><p class="o-flash o-flash-error" role="alert"><?= e($error) ?></p><?php endif; ?>
-  <section class="o-grid-form offer-pair">
-    <label class="o-field"><span>Discount</span><input name="value" type="number" step="0.01" min="0.01" max="999999.99" required value="<?= e($field('value')) ?>"></label>
-    <label class="o-field"><span>Unit</span><select name="kind">
-      <option value="percent">%</option>
-      <option value="fixed" <?= $field('kind')==='fixed'?'selected':'' ?>>₹ per item</option>
-    </select></label>
+  <section class="offer-section" aria-labelledby="offer-amount">
+    <h2 id="offer-amount">Discount</h2>
+    <div class="offer-controls offer-discount-controls">
+      <fieldset class="offer-units">
+        <legend class="o-sr">Discount type</legend>
+        <label><input type="radio" name="kind" value="percent" <?= $field('kind')!=='fixed'?'checked':'' ?>><span>% Percentage</span></label>
+        <label><input type="radio" name="kind" value="fixed" <?= $field('kind')==='fixed'?'checked':'' ?>><span>₹ Per item</span></label>
+      </fieldset>
+      <div class="o-field"><label for="offer-value">Amount</label>
+        <span class="offer-value">
+          <input class="o-input" id="offer-value" name="value" type="number" inputmode="decimal" step="0.01" min="0.01" max="999999.99" required value="<?= e($field('value')) ?>">
+          <span class="offer-suffix" aria-hidden="true"><span class="offer-percent">%</span><span class="offer-rupees">₹</span></span>
+        </span>
+      </div>
+    </div>
   </section>
-  <section class="o-grid-form" aria-label="Apply discount to">
+  <section class="offer-section" aria-labelledby="offer-targets">
+    <h2 id="offer-targets">Applies to</h2>
+    <div class="offer-controls offer-targets">
     <?php foreach(['products'=>['Choose dishes & products','Search dishes or products…',$items],
                     'categories'=>['Choose categories','Search categories…',$categories]] as $key=>[$label,$placeholder,$options]):
       $selected=is_array($offer[$key]??null)?array_map('strval',array_filter($offer[$key],'is_scalar')):[];
       $nameCounts=array_count_values(array_column($options,'name')); ?>
       <fieldset class="rcp-picker" data-subcategory-picker data-picker-empty-label="">
         <div class="rcp-toolbar">
-          <button class="o-btn" type="button" data-rcp-open hidden><?= e($label) ?></button>
+          <button class="offer-picker-button" type="button" data-rcp-open aria-haspopup="dialog" hidden>
+            <svg class="o-ic" aria-hidden="true"><use href="#o-<?= $key==='products'?'dish':'grid' ?>"/></svg>
+            <span><?= e($label) ?></span>
+            <svg class="o-ic offer-picker-plus" aria-hidden="true"><use href="#o-plus"/></svg>
+          </button>
           <span class="rcp-count" data-rcp-count aria-live="polite"></span>
         </div>
         <div class="rcp-summary" data-rcp-summary></div>
@@ -48,11 +64,15 @@ $field=fn(string $key)=>is_string($offer[$key]??null)?$offer[$key]:'';
         </dialog>
       </fieldset>
     <?php endforeach; ?>
+    </div>
   </section>
-  <section class="o-grid-form offer-pair" aria-label="Validity dates">
-    <label class="o-field"><span>Start date</span><input name="starts_on" type="date" required value="<?= e($field('starts_on')) ?>"></label>
-    <label class="o-field"><span>End date</span><input name="ends_on" type="date" required value="<?= e($field('ends_on')) ?>"></label>
+  <section class="offer-section" aria-labelledby="offer-validity">
+    <h2 id="offer-validity">Validity</h2>
+    <div class="offer-controls offer-dates">
+      <label class="o-field"><span>Start date</span><input name="starts_on" type="date" required value="<?= e($field('starts_on')) ?>"></label>
+      <label class="o-field"><span>End date</span><input name="ends_on" type="date" required value="<?= e($field('ends_on')) ?>"></label>
+    </div>
   </section>
-  <div class="o-form-bar"><a class="o-btn" href="/manage/offers/">Cancel</a><button class="o-btn o-btn-primary" type="submit">Save discount</button></div>
+  <div class="offer-actions"><a class="o-btn" href="/manage/offers/">Cancel</a><button class="o-btn o-btn-primary" type="submit">Save discount</button></div>
 </form>
 <script src="<?= e(asset_url('related-category-picker.js')) ?>" defer></script>
