@@ -42,7 +42,11 @@ final class StaffBooking {
             $slot=count(array_unique($keys))===1?$this->store->db->one('SELECT * FROM catalog_slot WHERE tenant_id=? AND key=?',[$this->store->id(),$keys[0]]):null;
             if(empty($input['delivery_date']))throw new HttpError(422,'Choose a delivery date before saving the booking.');
             $date=Store::date((string)$input['delivery_date']);
-            $quote=Pricing::totals($lines,$fee,$this->store->profile())+['zone'=>$zone,'kind'=>$deferred?'courier':'scheduled','slot'=>$slot,'date'=>$date,'courier_deferred'=>$deferred];
+            $rawDiscount=$input['discount']??'';
+            if(!is_string($rawDiscount))throw new HttpError(422,'Enter a valid order discount in rupees.');
+            $discount=Money::parse(trim($rawDiscount)?:'0');
+            if($discount>99999999)throw new HttpError(422,'The order discount cannot exceed ₹9,99,999.99.');
+            $quote=Pricing::totals($lines,$fee,$this->store->profile(),$discount)+['zone'=>$zone,'kind'=>$deferred?'courier':'scheduled','slot'=>$slot,'date'=>$date,'courier_deferred'=>$deferred];
             return $orders->create($quote,$details,'billing:'.$token,$channel,$actor);
         });
     }

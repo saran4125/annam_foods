@@ -6,7 +6,7 @@ namespace Annam;
 final class Schema {
     public static function ensure(Database $db): void {
         Media::ensure($db);
-        if($db->isSqlite()){$orderColumns=array_column($db->rows('PRAGMA table_info(orders_order)'),'name');if($orderColumns&&!in_array('invoice_order_no',$orderColumns,true))$db->rows("ALTER TABLE orders_order ADD COLUMN invoice_order_no varchar(24) NOT NULL DEFAULT ''");$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/sqlite-schema.sql'));if(!in_array('sort_priority',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows('ALTER TABLE catalog_menuitem ADD COLUMN sort_priority INTEGER NOT NULL DEFAULT 0');if(!in_array('display_positions',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows("ALTER TABLE catalog_menuitem ADD COLUMN display_positions TEXT NOT NULL DEFAULT '{}'");if(!in_array('order_separately',array_column($db->rows('PRAGMA table_info(catalog_menucategory)'),'name'),true))$db->rows('ALTER TABLE catalog_menucategory ADD COLUMN order_separately BOOLEAN NOT NULL DEFAULT 0');Inventory::ensure($db);OrderReferences::backfill($db);return;}
+        if($db->isSqlite()){$orderColumns=array_column($db->rows('PRAGMA table_info(orders_order)'),'name');if($orderColumns&&!in_array('invoice_order_no',$orderColumns,true))$db->rows("ALTER TABLE orders_order ADD COLUMN invoice_order_no varchar(24) NOT NULL DEFAULT ''");$db->schemaScript(file_get_contents(ANNAM_ROOT.'/resources/sqlite-schema.sql'));if(!in_array('sort_priority',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows('ALTER TABLE catalog_menuitem ADD COLUMN sort_priority INTEGER NOT NULL DEFAULT 0');if(!in_array('display_positions',array_column($db->rows('PRAGMA table_info(catalog_menuitem)'),'name'),true))$db->rows("ALTER TABLE catalog_menuitem ADD COLUMN display_positions TEXT NOT NULL DEFAULT '{}'");if(!in_array('order_separately',array_column($db->rows('PRAGMA table_info(catalog_menucategory)'),'name'),true))$db->rows('ALTER TABLE catalog_menucategory ADD COLUMN order_separately BOOLEAN NOT NULL DEFAULT 0');Inventory::ensure($db);WebsiteOffers::ensure($db);OrderReferences::backfill($db);return;}
         $db->transaction(function()use($db){
             $db->one("SELECT pg_advisory_xact_lock(hashtext('annam-php-parity-v2'))");
             foreach([
@@ -34,7 +34,7 @@ final class Schema {
                 "CREATE UNIQUE INDEX IF NOT EXISTS php_courier_provider_order ON payments_courierpayment(tenant_id,provider_order_id) WHERE provider_order_id<>''",
                 "CREATE UNIQUE INDEX IF NOT EXISTS php_courier_provider_payment ON payments_courierpayment(tenant_id,payment_id) WHERE payment_id<>''",
                 "CREATE INDEX IF NOT EXISTS idx_order_recent ON orders_order(tenant_id,placed_at DESC)"
-            ] as $sql)$db->rows($sql);Inventory::ensure($db);OrderReferences::backfill($db);
+            ] as $sql)$db->rows($sql);Inventory::ensure($db);WebsiteOffers::ensure($db);OrderReferences::backfill($db);
         });
     }
 }

@@ -46,7 +46,17 @@ final class Checkout {
     public function quote(array $cart,array $details): array {
         if(!($this->store->config['features']['website_ordering']??true))throw new HttpError(422,'Website ordering is currently closed.');
         $live=Cart::quote($this->store,$cart);if(!$live['lines'])throw new HttpError(422,'Add items before checking out.');
-        $lines=[];foreach($live['lines'] as $line){$snapshot=Pricing::line($line['item'],$line['quantity'],Money::decimal($line['unit']));$snapshot['meal_key']=$line['meal_key'];$snapshot['meal_label']=$line['meal_label'];$lines[]=$snapshot;}
+        $lines=[];
+        foreach($live['lines'] as $line){
+            $snapshot=Pricing::line($line['item'],$line['quantity'],Money::decimal($line['unit']));
+            $snapshot['meal_key']=$line['meal_key'];$snapshot['meal_label']=$line['meal_label'];
+            if($line['offer']){
+                $snapshot['line_total']=Money::decimal($line['amount']);
+                $snapshot['discount_amount']=Money::decimal($line['saving']);
+                $snapshot['offer']=array_diff_key($line['offer'],['unit_saving'=>true]);
+            }
+            $lines[]=$snapshot;
+        }
         $slot=null;$date=null;
         if($cart['kind']==='courier'){
             if(!($this->store->config['features']['snacks_courier']??false))throw new HttpError(422,'Shop ordering is unavailable.');

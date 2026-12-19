@@ -3840,3 +3840,19 @@ ALTER TABLE ONLY public.tenancy_tenantuser
 CREATE TABLE IF NOT EXISTS public.orders_ordersequence (id bigserial PRIMARY KEY, tenant_id bigint NOT NULL UNIQUE REFERENCES public.tenancy_tenant(id) ON DELETE CASCADE, next_no integer NOT NULL DEFAULT 1 CHECK(next_no>=1));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_order_reference ON public.orders_order(tenant_id,invoice_order_no) WHERE invoice_order_no<>'';
+
+CREATE TABLE IF NOT EXISTS public.php_website_offer (
+    id bigserial PRIMARY KEY,
+    tenant_id bigint NOT NULL REFERENCES public.tenancy_tenant(id) ON DELETE CASCADE,
+    name varchar(100) NOT NULL,
+    kind varchar(7) NOT NULL,
+    value_minor integer NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date NOT NULL,
+    active boolean NOT NULL,
+    products text NOT NULL,
+    categories text NOT NULL,
+    CHECK(ends_on >= starts_on),
+    CHECK(value_minor BETWEEN 1 AND 99999999 AND (kind='fixed' OR (kind='percent' AND value_minor<=10000)))
+);
+CREATE INDEX IF NOT EXISTS php_website_offer_store ON public.php_website_offer(tenant_id,active,starts_on,ends_on);

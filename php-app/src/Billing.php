@@ -61,12 +61,18 @@ final class Billing {
             $buyer['payment_status_at_issue']=$unpaid?'unpaid':'paid';
             $regular=$profile['gst_mode']==='regular';$kind=$regular?'tax_invoice':($profile['gst_mode']==='composition'?'bill_of_supply':'bill');
             $interstate=!empty($order['address']['state_code'])&&$order['address']['state_code']!==$profile['state_code'];
-            $source=$order['items'];$sum=array_sum(array_map(fn($line)=>Money::parse((string)$line['line_total']),$source));$discount=Money::parse($order['discount']);if($discount>$sum)throw new HttpError(422,'The order discount is invalid.');$remaining=$discount;$lines=[];$totals=['taxable'=>0,'cgst'=>0,'sgst'=>0,'igst'=>0];
+            $source=$order['items'];
+            $discount=Money::parse($order['discount']);
+            $deductions=Pricing::orderDiscounts($source,$discount);
+            if($discount&&$order['channel']!=='web')$buyer['order_discount']=$order['discount'];
+            $lines=[];$totals=['taxable'=>0,'cgst'=>0,'sgst'=>0,'igst'=>0];
             foreach($source as $index=>$line){
-                $gross=Money::parse((string)$line['line_total']);$deduction=min($gross,$remaining,$index===count($source)-1?$remaining:($sum?Money::ratio($discount*$gross,$sum):0));$remaining-=$deduction;
+                $gross=Money::parse((string)$line['line_total']);
+                $deduction=$deductions[$index];
+                $lineSavings=Money::parse((string)($line['discount_amount']??'0'));
                 $item=empty($line['item_id'])?null:$this->store->db->one('SELECT tax_rate,sac,fulfilment FROM catalog_menuitem WHERE tenant_id=? AND id=?',[$this->store->id(),$line['item_id']]);
                 $rate=$regular?Money::parse((string)($order['pricing']?($line['tax_rate']??$profile['tax_rate']):($item['tax_rate']??$profile['tax_rate']))):0;
-                $lines[]=$this->line($line['name'],(int)$line['quantity'],(string)$line['unit_price'],$gross-$deduction,$rate,$deduction,$line['sac']??(($item['sac']??'')?:$profile['sac']),$profile,$interstate,$totals)+['meal_key'=>$line['meal_key']??(($item['fulfilment']??'')==='courier'?'snacks':($slot['key']??''))];
+                $lines[]=$this->line($line['name'],(int)$line['quantity'],(string)$line['unit_price'],$gross-$deduction,$rate,$deduction+$lineSavings,$line['sac']??(($item['sac']??'')?:$profile['sac']),$profile,$interstate,$totals)+['meal_key'=>$line['meal_key']??(($item['fulfilment']??'')==='courier'?'snacks':($slot['key']??''))];
             }
             $fee=Money::parse($order['delivery_fee']);if($fee)$lines[]=$this->line('Delivery fee',1,$order['delivery_fee'],$fee,$regular&&$profile['delivery_fee_taxable']?Money::parse((string)$profile['tax_rate']):0,0,$profile['sac'],$profile,$interstate,$totals);
             $raw=array_sum($totals);$total=$profile['round_total']?Money::ratio($raw,100)*100:$raw;

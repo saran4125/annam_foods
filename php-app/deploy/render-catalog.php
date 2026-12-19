@@ -8,6 +8,7 @@ Annam\PreviewStorage::assertConfigured();
 // through checkout. Never expose manual fallback in normal production checkout.
 if(getenv('PAYMENTS_ENABLED')!=='0'||getenv('MESSAGING_ENABLED')!=='0')throw new RuntimeException('Preview providers must remain disabled.');
 $store=new Annam\Store(new Annam\Database());
+Annam\WebsiteOffers::ensure($store->db);
 $features=$store->config['features'];$features['checkout_test_mode']=true;
 $store->db->rows('UPDATE tenancy_tenantconfig SET features=? WHERE tenant_id=?',[json_encode($features),$store->id()]);$store->reload();
 $marker=$previewRoot.'/new-catalog';if(!is_file($marker))return;

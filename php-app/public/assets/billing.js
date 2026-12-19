@@ -26,6 +26,7 @@
   const money = value => new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR'}).format(value);
   const cents = value => Math.round(Number(value) * 100);
   const el = (tag, className, text) => { const node = document.createElement(tag); if(className) node.className=className; if(text!==undefined) node.textContent=text; return node; };
+  const discountInput = form.elements.discount;
   function updateSummary() {
     let subtotal=0;const mealKeys=new Set();const selected=[];
     const summary=document.getElementById('summary-items'); summary.replaceChildren();
@@ -46,7 +47,11 @@
     const delivery=area?cents(area.fee):0;
     document.getElementById('summary-subtotal').textContent=money(subtotal/100);
     document.getElementById('summary-delivery').textContent=zone.value==='courier'?'After dispatch':zone.value?money(delivery/100):'Select area';
-    document.getElementById('summary-total').textContent=money((subtotal+delivery)/100);
+    const discount = cents(discountInput.value);
+    const validDiscount = discount >= 0 && discount <= subtotal;
+    discountInput.setCustomValidity(validDiscount ? '' : 'Discount cannot exceed the items subtotal.');
+    document.getElementById('summary-discount').textContent=money(discount ? -discount/100 : 0);
+    document.getElementById('summary-total').textContent=validDiscount ? money((subtotal+delivery-discount)/100) : '—';
     let warning = !zone.value ? 'Select a delivery area or collection / takeaway.' : '';
     if(area && subtotal<cents(area.minimum)) warning=`Add ${money((cents(area.minimum)-subtotal)/100)} to meet this area's minimum.`;
     if(area?.slot_keys?.length && [...mealKeys].some(key=>!area.slot_keys.includes(key))) warning='This delivery area does not serve every selected meal. Choose another area or change the items.';
@@ -128,5 +133,6 @@
   });
   document.addEventListener('click',event=>{document.querySelectorAll('.b-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false;});});
   zone.addEventListener('change',syncArea);
+  discountInput.addEventListener('input',updateSummary);
   syncArea();
 })();

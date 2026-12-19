@@ -625,5 +625,17 @@
     "id": "INTEGER",
     "tenant_id": "INTEGER",
     "next_no": "INTEGER"
+  },
+  "php_website_offer": {
+    "id": "INTEGER",
+    "tenant_id": "INTEGER",
+    "name": "TEXT",
+    "kind": "TEXT",
+    "value_minor": "INTEGER",
+    "starts_on": "DATE",
+    "ends_on": "DATE",
+    "active": "BOOLEAN",
+    "products": "TEXT",
+    "categories": "TEXT"
   }
 }

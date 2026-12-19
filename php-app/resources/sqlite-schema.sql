@@ -1102,3 +1102,20 @@ CREATE TABLE IF NOT EXISTS content_publicimagebackup(id INTEGER PRIMARY KEY AUTO
 CREATE TABLE IF NOT EXISTS orders_ordersequence (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id INTEGER NOT NULL UNIQUE REFERENCES tenancy_tenant(id) ON DELETE CASCADE, next_no INTEGER NOT NULL DEFAULT 1 CHECK(next_no>=1));
 
 CREATE UNIQUE INDEX IF NOT EXISTS uniq_invoice_order_reference ON orders_order(tenant_id,invoice_order_no) WHERE invoice_order_no<>'';
+
+
+CREATE TABLE IF NOT EXISTS php_website_offer (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    tenant_id bigint NOT NULL REFERENCES tenancy_tenant(id) ON DELETE CASCADE,
+    name varchar(100) NOT NULL,
+    kind varchar(7) NOT NULL,
+    value_minor integer NOT NULL,
+    starts_on date NOT NULL,
+    ends_on date NOT NULL,
+    active boolean NOT NULL,
+    products text NOT NULL,
+    categories text NOT NULL,
+    CHECK(ends_on >= starts_on),
+    CHECK(value_minor BETWEEN 1 AND 99999999 AND (kind='fixed' OR (kind='percent' AND value_minor<=10000)))
+);
+CREATE INDEX IF NOT EXISTS php_website_offer_store ON php_website_offer(tenant_id,active,starts_on,ends_on);

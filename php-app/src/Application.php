@@ -147,6 +147,36 @@ final class Application {
     private function admin(string $path, string $method): void {
         if((new ParityRoutes($this->store,$this->user,fn($view,$data=[],$admin=true)=>$this->render($view,$data,$admin)))->admin($path,$method))return;
         if((new Workflow($this->store,$this->user,fn($view,$data=[],$admin=false)=>$this->render($view,$data,$admin)))->admin($path,$method))return;
+        if(preg_match('~^/manage/offers/(?:(new|[1-9][0-9]*)/)?$~D',$path,$offerRoute)){
+            Settings::owner($this->user);
+            $offers=new WebsiteOffers($this->store);
+            if(empty($offerRoute[1])){
+                if($method!=='GET')throw new HttpError(405,'GET required.');
+                $this->render('website-offers',['offers'=>$offers->all()],true);
+                return;
+            }
+            $id=$offerRoute[1]==='new'?null:(int)$offerRoute[1];
+            $offer=$id?$offers->get($id):['kind'=>'percent','active'=>true,'products'=>[],'categories'=>[]];
+            if(isset($offer['value_minor']))$offer['value']=Money::decimal((int)$offer['value_minor']);
+            $error='';
+            if($method==='POST'){
+                try{
+                    $offers->save($id,$_POST);
+                    $_SESSION['notice']='Website discount saved.';
+                    redirect('/manage/offers/');
+                }catch(HttpError|\InvalidArgumentException $exception){
+                    if($exception instanceof HttpError&&$exception->status!==422)throw $exception;
+                    http_response_code(422);
+                    $error=$exception->getMessage();
+                    $offer=$_POST;
+                }
+            }
+            $items=$this->store->items();
+            $categories=$this->store->categories();
+            usort($items,fn($left,$right)=>strcasecmp($left['name'],$right['name']));
+            $this->render('website-offer-edit',compact('id','offer','items','categories','error'),true);
+            return;
+        }
         $resources = new Resources($this->store);
         if ($path === '/manage/logout/' && $method === 'POST') { $_SESSION = []; session_regenerate_id(true); redirect('/manage/login/'); }
         if ($path === '/manage/') {
@@ -222,7 +252,7 @@ final class Application {
     private function render(string $view, array $data = [], ?bool $admin = false): void {
         $store = $this->store; $website=new Content($store); $user = $this->user; $requestPath = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);[$path]=CleanUrls::decode($requestPath);
         $notice = $_SESSION['notice'] ?? ''; unset($_SESSION['notice']);
-        if(!$admin&&$view!=='login'){$publicCatalog=new PublicCatalog($store);$shelves=$publicCatalog->shelves();}
+        if(!$admin&&$view!=='login'){$publicCatalog=new PublicCatalog($store);$shelves=$publicCatalog->shelves();$websiteOffers=new WebsiteOffers($store);}
         extract($data, EXTR_SKIP);
         ob_start(); require ANNAM_ROOT . '/views/' . $view . '.php'; $content = ob_get_clean();
         if ($view === 'login') { echo $content; return; }
