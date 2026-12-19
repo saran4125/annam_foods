@@ -147,6 +147,15 @@ final class Application {
     private function admin(string $path, string $method): void {
         if((new ParityRoutes($this->store,$this->user,fn($view,$data=[],$admin=true)=>$this->render($view,$data,$admin)))->admin($path,$method))return;
         if((new Workflow($this->store,$this->user,fn($view,$data=[],$admin=false)=>$this->render($view,$data,$admin)))->admin($path,$method))return;
+        if(preg_match('~^/manage/offers/([1-9][0-9]*)/status/$~D',$path,$offerStatus)){
+            Settings::owner($this->user);
+            if($method!=='POST')throw new HttpError(405,'POST required.');
+            $enabled=$_POST['enabled']??null;
+            if(!in_array($enabled,['0','1'],true))throw new HttpError(422,'Choose whether to enable this discount.');
+            (new WebsiteOffers($this->store))->setActive((int)$offerStatus[1],$enabled==='1');
+            $_SESSION['notice']=$enabled==='1'?'Website discount enabled.':'Website discount turned off.';
+            redirect('/manage/offers/');
+        }
         if(preg_match('~^/manage/offers/(?:(new|[1-9][0-9]*)/)?$~D',$path,$offerRoute)){
             Settings::owner($this->user);
             $offers=new WebsiteOffers($this->store);
@@ -156,7 +165,7 @@ final class Application {
                 return;
             }
             $id=$offerRoute[1]==='new'?null:(int)$offerRoute[1];
-            $offer=$id?$offers->get($id):['kind'=>'percent','active'=>true,'products'=>[],'categories'=>[]];
+            $offer=$id?$offers->get($id):['kind'=>'percent','starts_on'=>date('Y-m-d'),'products'=>[],'categories'=>[]];
             if(isset($offer['value_minor']))$offer['value']=Money::decimal((int)$offer['value_minor']);
             $error='';
             if($method==='POST'){

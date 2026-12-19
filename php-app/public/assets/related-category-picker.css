@@ -22,3 +22,8 @@
 .rcp-dialog-foot{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
 .rcp-dialog-foot small{color:var(--ink-3);line-height:1.4}
 @media(max-width:480px){.rcp-dialog{padding:16px}.rcp-grid{grid-template-columns:1fr}.rcp-dialog-head h2{font-size:1.15rem}.rcp-dialog-foot{align-items:flex-end}}
+
+.offer-form{max-width:720px}
+.offer-form .offer-pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.offer-form .o-field input{min-width:0}
+.offer-form .rcp-summary:empty,.offer-form .rcp-count:empty{display:none}

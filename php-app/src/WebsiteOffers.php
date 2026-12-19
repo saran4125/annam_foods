@@ -51,7 +51,7 @@ final class WebsiteOffers {
         $value=Money::parse(trim($this->text($input,'value')));
         $starts=Store::date($this->text($input,'starts_on'));
         $ends=Store::date($this->text($input,'ends_on'));
-        if($name===''||mb_strlen($name)>100)throw new HttpError(422,'Enter an offer name of up to 100 characters.');
+        if(mb_strlen($name)>100)throw new HttpError(422,'Use a name of up to 100 characters.');
         if(!in_array($kind,['percent','fixed'],true)||$value<1||$value>99999999||($kind==='percent'&&$value>10000))throw new HttpError(422,'Enter a positive rupee amount or a percentage up to 100%.');
         if($ends<$starts)throw new HttpError(422,'The end date must be on or after the start date.');
         return $this->store->db->transaction(function()use($id,$input,$name,$kind,$value,$starts,$ends){
@@ -59,15 +59,38 @@ final class WebsiteOffers {
             $products=$this->targets($input['products']??[],'catalog_menuitem');
             $categories=$this->targets($input['categories']??[],'catalog_menucategory');
             if(!$products&&!$categories)throw new HttpError(422,'Choose one or more products or categories.');
-            $record=['name'=>$name,'kind'=>$kind,'value_minor'=>$value,'starts_on'=>$starts,'ends_on'=>$ends,
-                     'active'=>($input['active']??null)==='1','products'=>json_encode($products),'categories'=>json_encode($categories)];
+            $existing=$id!==null?$this->get($id):null;
+            $label=$name!==''?$name:($existing['name']??$this->targetLabel($products,$categories));
+            $active=array_key_exists('active',$input)?$input['active']==='1':($existing['active']??true);
+            $record=['name'=>$label,'kind'=>$kind,'value_minor'=>$value,'starts_on'=>$starts,'ends_on'=>$ends,
+                     'active'=>(bool)$active,'products'=>json_encode($products),'categories'=>json_encode($categories)];
             if($id!==null){
-                $this->get($id);
                 $this->store->update('php_website_offer',$id,$record);
             }else $id=(int)$this->store->insert('php_website_offer',$record)['id'];
             $this->activeOffers=null;
             return $id;
         });
+    }
+
+    public function setActive(int $id,bool $active):void {
+        self::ensure($this->store->db);
+        $this->store->db->transaction(function()use($id,$active){
+            $this->store->lock();
+            $this->get($id);
+            $this->store->update('php_website_offer',$id,['active'=>$active]);
+        });
+        $this->activeOffers=null;
+    }
+
+    private function targetLabel(array $products,array $categories):string {
+        if(count($products)+count($categories)===1){
+            $table=$products?'catalog_menuitem':'catalog_menucategory';
+            $id=$products[0]??$categories[0];
+            $row=$this->store->db->one("SELECT name FROM $table WHERE id=? AND tenant_id=?",[$id,$this->store->id()]);
+            return mb_substr($row['name'],0,100);
+        }
+        if($products&&$categories)return 'Selected products and categories';
+        return $products?'Selected products':'Selected categories';
     }
 
     private function text(array $input,string $field):string {

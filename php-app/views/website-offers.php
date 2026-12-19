@@ -12,7 +12,12 @@ $actions='<a class="o-btn o-btn-primary" href="/manage/offers/new/">New discount
       <td><?= e(WebsiteOffers::label(['kind'=>$offer['kind'],'value'=>Money::decimal((int)$offer['value_minor'])])) ?></td>
       <td><?= e($offer['starts_on']) ?></td>
       <td><?= e($offer['ends_on']) ?></td>
-      <td><?= $offer['active']?'Yes':'No' ?></td>
+      <td><form method="post" action="/manage/offers/<?= e($offer['id']) ?>/status/">
+        <?= csrf() ?>
+        <button class="o-switch <?= $offer['active']?'is-on':'' ?>" type="submit" name="enabled"
+                value="<?= $offer['active']?'0':'1' ?>" role="switch" aria-checked="<?= $offer['active']?'true':'false' ?>"
+                aria-label="<?= e('Enable '.$offer['name']) ?>"><i></i></button>
+      </form></td>
     </tr>
     <?php endforeach; ?>
   </tbody>
